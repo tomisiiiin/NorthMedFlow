@@ -292,6 +292,34 @@ recorded there:
 
 ---
 
+## Week 1, Session 4 (2026-09-18) — connecting the GitHub remote
+
+**Before:** so far the repo only existed locally (`git init` back in Session 1) — nothing was
+backed up off this machine, and Aditi had no way to see or pull the code. Connecting a **remote**
+(GitHub's copy of the repo, conventionally named `origin`) fixes both: it's the shared source of
+truth the whole team pushes to and pulls from.
+
+**Ran:**
+```bash
+git remote add origin https://github.com/tomisiiiin/NorthMedFlow.git
+git push -u origin main
+```
+
+`git remote add origin <url>` just records *where* the remote lives — doesn't transfer anything
+yet. `git push -u origin main` is the actual upload; `-u` (short for `--set-upstream`) links the
+local `main` branch to `origin/main`, so from now on a plain `git push`/`git pull` (no arguments)
+knows where to go without repeating the remote/branch name every time.
+
+**Result:**
+```
+branch 'main' set up to track 'origin/main'.
+ * [new branch]      main -> main
+```
+No manual login prompt appeared — Windows' Git Credential Manager (installed alongside Git for
+Windows) already had cached GitHub credentials from a prior login.
+
+---
+
 ## Learning plan (from `NorthMedFlow_Timeline_and_Learning_Plan.pdf`)
 
 - [ ] **This week — Python fundamentals + pandas basics.** Functions, loops, lists/dicts,

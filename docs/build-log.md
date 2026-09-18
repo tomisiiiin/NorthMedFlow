@@ -81,5 +81,20 @@ Jira/Supabase (Aditi), problem definition draft, Jest/RTL scaffolding (Week 2).
 
 ---
 
+## 2026-09-18 — Week 1: GitHub remote connected
+
+**Who:** Tomisin (solo session)
+
+**Done:**
+- Created a private GitHub repo (`github.com/tomisiiiin/NorthMedFlow`), connected it as `origin`,
+  and pushed `main` (3 commits so far: initial scaffold, Tailwind swap, testing doc). `main` now
+  tracks `origin/main`.
+
+**Not done yet (carries to next session):** add Aditi as a collaborator on the GitHub repo,
+supervisor/meeting cadence, Jira/Supabase (Aditi), problem definition draft, Jest/RTL scaffolding
+(Week 2).
+
+---
+
 <!-- Add new entries above this line, newest first is fine too — pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
