@@ -96,5 +96,23 @@ supervisor/meeting cadence, Jira/Supabase (Aditi), problem definition draft, Jes
 
 ---
 
+## 2026-09-18 - Week 1: task-tracking decision, PR workflow gap noted
+
+**Who:** Tomisin (solo session)
+
+**Done:**
+- Confirmed: sticking with **Jira** (per the scrum plan) as the single source of truth for
+  backlog/roadmap/user stories, not GitHub Issues/Projects - avoids maintaining the same task
+  list in two places. Aditi's ownership per the scrum plan; still to be set up.
+- Noted a gap: every commit so far this session was pushed straight to `main`, not through the
+  `feat/`-branch-then-PR flow documented in `git-workflow.md` - which is why the GitHub PR tab
+  showed zero. Low-risk so far (docs/scaffolding only), but going forward, changes made here
+  will actually go through a branch + PR, matching what we're asking Aditi to do.
+
+**Not done yet (carries to next session):** add Aditi as a collaborator, supervisor/meeting
+cadence, Jira board setup (Aditi), problem definition draft, Jest/RTL scaffolding (Week 2).
+
+---
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
