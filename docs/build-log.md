@@ -45,5 +45,24 @@ board (Aditi), Supabase project (Aditi), backend skeleton (shared), React app sk
 
 ---
 
+## 2026-09-18 — Week 1: Tailwind CSS added, docs restructured
+
+**Who:** Tomisin (solo session)
+
+**Done:**
+- Swapped the frontend's plain CSS for **Tailwind CSS** (`@tailwindcss/vite` plugin) per Tomisin's
+  preference. Removed the Vite starter's demo page (spinning logo/counter) and `App.css`;
+  `App.jsx` is now a minimal placeholder styled with Tailwind utility classes. Verified with
+  `npm run build` — output includes a generated Tailwind CSS bundle.
+- Restructured `docs/learning-notes.md` into a "before → command/code → result" walkthrough
+  format per Tomisin's feedback: he wants to see the reasoning *before* each step, and wants the
+  exact commands/code logged, not just a conceptual summary after the fact. Backfilled Session 1
+  (repo/backend/frontend scaffolding) into this format.
+
+**Not done yet (carries to next session):** same as previous entry — GitHub remote, supervisor/
+meeting cadence, Jira/Supabase (Aditi), problem definition draft.
+
+---
+
 <!-- Add new entries above this line, newest first is fine too — pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->

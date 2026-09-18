@@ -1,7 +1,8 @@
 # NorthMedFlow frontend
 
 React app, scaffolded with [Vite](https://vitejs.dev/) (not Create React App — CRA is deprecated
-and much slower to start up; Vite is the current standard for new React projects).
+and much slower to start up; Vite is the current standard for new React projects), styled with
+[Tailwind CSS](https://tailwindcss.com/) via the `@tailwindcss/vite` plugin.
 
 ## Setup (first time)
 
