@@ -44,3 +44,5 @@ See `backend/README.md` and `frontend/README.md` for how to run each half.
   `NorthMedFlow_Timeline_and_Learning_Plan.pdf` in the parent folder).
 - `docs/testing.md` — test strategy: what we test, with what tools, conventions, how to run, and
   a running log of test coverage per week.
+- `docs/git-workflow.md` — step-by-step: cloning, branching, committing, pushing, PRs, pulling
+  each other's changes, and resolving conflicts.
