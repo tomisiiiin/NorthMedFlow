@@ -1,12 +1,12 @@
 # Build Log
 
 Running record of what we built, decisions made and why, and anything that broke. Add a new
-dated entry per work session. This is raw material for progress reports and the final report —
+dated entry per work session. This is raw material for progress reports and the final report -
 write entries assuming future-us will need to remember *why*, not just *what*.
 
 ---
 
-## 2026-09-18 — Week 1: repo scaffolding
+## 2026-09-18 - Week 1: repo scaffolding
 
 **Who:** Tomisin (solo session)
 
@@ -16,28 +16,28 @@ board (Aditi), Supabase project (Aditi), backend skeleton (shared), React app sk
 
 **Done today:**
 - Created the `NorthMedFlow/` project folder and initialized a local git repo (`main` branch,
-  no remote pushed yet — no GitHub repo created yet, that's still pending).
+  no remote pushed yet - no GitHub repo created yet, that's still pending).
 - Decided on a **branching convention**: trunk-based (`main` + short-lived `feat/`/`fix/`/`chore/`
   branches, squash-merged via PR), not git-flow. Reasoning: git-flow's long-lived
-  develop/release branches exist to manage multiple parallel release trains — a 2-person capstone
+  develop/release branches exist to manage multiple parallel release trains - a 2-person capstone
   with one release ("the demo") doesn't have that problem, so the extra branches would just be
   overhead. Documented in the root `README.md`.
 - **Backend skeleton**: FastAPI app (`backend/app/main.py`) with a `/health` endpoint, a venv,
-  `requirements.txt` pinned to specific versions (reproducibility — so "works on my machine"
+  `requirements.txt` pinned to specific versions (reproducibility - so "works on my machine"
   problems are less likely when Aditi or I set this up on a different computer), and a first
   passing pytest test (`test_health.py`). Verified: `pytest` → 1 passed.
-- **Frontend skeleton**: React app scaffolded with Vite (not Create React App — CRA is
+- **Frontend skeleton**: React app scaffolded with Vite (not Create React App - CRA is
   deprecated/unmaintained; Vite is the current default for new React projects, much faster dev
   server startup). Verified: `npm run build` succeeds.
 - Wrote `.gitignore` (excludes `.venv/`, `node_modules/`, build output, `.env` files, raw data
   CSVs) and top-level `README.md` describing repo layout and branching convention.
 
 **Not done yet (carries to next session):**
-- No GitHub remote created/pushed yet — need to create the repo on github.com and add Aditi as a
+- No GitHub remote created/pushed yet - need to create the repo on github.com and add Aditi as a
   collaborator, then `git remote add origin ...` + push.
 - Supervisor not yet finalized, meeting cadence not confirmed (needs Aditi + supervisor).
-- Jira board / Supabase project — Aditi's ownership, not started.
-- Problem definition (2 pages, due Sept 23) — not started. Have the MVP concept doc
+- Jira board / Supabase project - Aditi's ownership, not started.
+- Problem definition (2 pages, due Sept 23) - not started. Have the MVP concept doc
   (`NorthMedFlow.docx`, in the parent folder) as raw material; need to condense to 2 pages and
   add the "why ML, not just optimization" argument the timeline doc calls for.
 
@@ -45,7 +45,7 @@ board (Aditi), Supabase project (Aditi), backend skeleton (shared), React app sk
 
 ---
 
-## 2026-09-18 — Week 1: Tailwind CSS added, docs restructured
+## 2026-09-18 - Week 1: Tailwind CSS added, docs restructured
 
 **Who:** Tomisin (solo session)
 
@@ -53,18 +53,18 @@ board (Aditi), Supabase project (Aditi), backend skeleton (shared), React app sk
 - Swapped the frontend's plain CSS for **Tailwind CSS** (`@tailwindcss/vite` plugin) per Tomisin's
   preference. Removed the Vite starter's demo page (spinning logo/counter) and `App.css`;
   `App.jsx` is now a minimal placeholder styled with Tailwind utility classes. Verified with
-  `npm run build` — output includes a generated Tailwind CSS bundle.
+  `npm run build` - output includes a generated Tailwind CSS bundle.
 - Restructured `docs/learning-notes.md` into a "before → command/code → result" walkthrough
   format per Tomisin's feedback: he wants to see the reasoning *before* each step, and wants the
   exact commands/code logged, not just a conceptual summary after the fact. Backfilled Session 1
   (repo/backend/frontend scaffolding) into this format.
 
-**Not done yet (carries to next session):** same as previous entry — GitHub remote, supervisor/
+**Not done yet (carries to next session):** same as previous entry - GitHub remote, supervisor/
 meeting cadence, Jira/Supabase (Aditi), problem definition draft.
 
 ---
 
-## 2026-09-18 — Week 1: testing strategy doc
+## 2026-09-18 - Week 1: testing strategy doc
 
 **Who:** Tomisin (solo session)
 
@@ -72,8 +72,8 @@ meeting cadence, Jira/Supabase (Aditi), problem definition draft.
 - Added `docs/testing.md`: test types/tools table (unit + API via pytest, component via Jest/RTL
   once scaffolded, integration via pytest or manual), backend test naming/structure conventions,
   how-to-run commands, and a test log table (one row per test file, what it covers, which scrum
-  week it maps to) — logged the existing `test_health.py` as the first row.
-- Frontend (Jest/RTL) conventions section left as a placeholder — that tooling isn't scaffolded
+  week it maps to) - logged the existing `test_health.py` as the first row.
+- Frontend (Jest/RTL) conventions section left as a placeholder - that tooling isn't scaffolded
   yet (Week 2 task), so nothing concrete to document there yet.
 
 **Not done yet (carries to next session):** GitHub remote, supervisor/meeting cadence,
@@ -81,7 +81,7 @@ Jira/Supabase (Aditi), problem definition draft, Jest/RTL scaffolding (Week 2).
 
 ---
 
-## 2026-09-18 — Week 1: GitHub remote connected
+## 2026-09-18 - Week 1: GitHub remote connected
 
 **Who:** Tomisin (solo session)
 
@@ -96,5 +96,5 @@ supervisor/meeting cadence, Jira/Supabase (Aditi), problem definition draft, Jes
 
 ---
 
-<!-- Add new entries above this line, newest first is fine too — pick one order and stay
+<!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->

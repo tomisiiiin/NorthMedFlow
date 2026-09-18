@@ -4,7 +4,7 @@ Entry point for the NorthMedFlow backend API.
 Run it with (from the backend/ folder, after activating the venv):
     uvicorn app.main:app --reload
 
---reload restarts the server automatically whenever you save a file — handy
+--reload restarts the server automatically whenever you save a file - handy
 while developing, never used in production.
 
 FastAPI in one paragraph: you write plain Python functions and decorate them
@@ -27,7 +27,7 @@ app = FastAPI(
 def health_check() -> dict:
     """
     Simple liveness check: if this returns 200, the server is up.
-    Every real backend has an endpoint like this — used by monitoring tools,
+    Every real backend has an endpoint like this - used by monitoring tools,
     load balancers, and (for us) a quick sanity check while developing.
     """
     return {"status": "ok", "service": "northmedflow-backend"}

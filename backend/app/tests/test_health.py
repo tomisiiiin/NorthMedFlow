@@ -1,9 +1,9 @@
 """
-First test in the project — deliberately trivial, to prove the test setup
+First test in the project - deliberately trivial, to prove the test setup
 itself works before we write anything that matters.
 
 TestClient (from fastapi.testclient, built on httpx) lets us call our API
-in-process, no real server/network needed — fast and reliable for CI.
+in-process, no real server/network needed - fast and reliable for CI.
 """
 
 from fastapi.testclient import TestClient
