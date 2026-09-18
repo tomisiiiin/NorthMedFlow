@@ -96,18 +96,5 @@ supervisor/meeting cadence, Jira/Supabase (Aditi), problem definition draft, Jes
 
 ---
 
-## 2026-09-18 — Week 1: stripped Claude co-author from commit history
-
-**Who:** Tomisin (solo session)
-
-**Done:**
-- GitHub was showing Claude as a co-author badge on every commit (from a `Co-Authored-By: Claude
-  Sonnet 5` trailer line). Tomisin didn't want that visible. Rewrote all 5 existing commit
-  messages to remove the trailer (`git filter-branch --msg-filter`, authorship/content/order
-  unchanged) and force-pushed. Safe timing since Aditi hadn't cloned yet. Going forward, commits
-  no longer get that trailer added.
-
----
-
 <!-- Add new entries above this line, newest first is fine too — pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
