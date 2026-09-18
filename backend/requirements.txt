@@ -1,0 +1,10 @@
+# Week 1: bare minimum to run a FastAPI server and test it.
+# We'll add sqlalchemy (Week 2-3), pandas/scikit-learn/xgboost (Week 6+),
+# ortools/pulp (Week 9+) as those weeks come up, rather than installing
+# everything up front.
+
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+pydantic==2.9.2
+pytest==8.3.3
+httpx==0.27.2

@@ -1,0 +1,39 @@
+"""
+Entry point for the NorthMedFlow backend API.
+
+Run it with (from the backend/ folder, after activating the venv):
+    uvicorn app.main:app --reload
+
+--reload restarts the server automatically whenever you save a file — handy
+while developing, never used in production.
+
+FastAPI in one paragraph: you write plain Python functions and decorate them
+with @app.get(...) / @app.post(...) etc. FastAPI turns each one into an HTTP
+endpoint, validates incoming data against the type hints you give it (using
+pydantic), and auto-generates interactive API docs for free at /docs.
+"""
+
+from fastapi import FastAPI
+
+app = FastAPI(
+    title="NorthMedFlow API",
+    description="Decision-support API for prioritizing medical supply shipments "
+    "to remote Northern communities.",
+    version="0.1.0",
+)
+
+
+@app.get("/health")
+def health_check() -> dict:
+    """
+    Simple liveness check: if this returns 200, the server is up.
+    Every real backend has an endpoint like this — used by monitoring tools,
+    load balancers, and (for us) a quick sanity check while developing.
+    """
+    return {"status": "ok", "service": "northmedflow-backend"}
+
+
+# Routers for real resources (communities, supplies, inventory, transportation)
+# get added here from Week 4 onward, e.g.:
+#   from app.routers import communities
+#   app.include_router(communities.router, prefix="/communities", tags=["communities"])
