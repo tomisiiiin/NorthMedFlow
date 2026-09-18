@@ -250,6 +250,48 @@ utility-class styles for exactly the classes used in `App.jsx`, not the old boil
 
 ---
 
+## Week 1, Session 3 (2026-09-18) — running tests + a testing strategy doc
+
+### What pytest actually does when I run it
+
+**Before:** pytest is a *test runner* — it doesn't know about my tests until it scans for them.
+It looks for files matching `test_*.py`/`*_test.py`, and inside those, functions named `test_*`.
+No test needs registering by hand; naming it correctly is enough for pytest to find and run it.
+
+**Ran** (from `backend/`, venv already set up):
+```bash
+.venv/Scripts/python.exe -m pytest -v
+```
+
+**Result:**
+```
+app/tests/test_health.py::test_health_check_returns_ok PASSED            [100%]
+1 passed, 1 warning in 0.41s
+```
+
+Two equivalent ways to invoke it day to day: activate the venv once per terminal
+(`.venv/Scripts/activate`, then just `pytest`), or call the venv's python directly
+(`.venv/Scripts/python.exe -m pytest`) without activating — same result, the second just doesn't
+need the activation step first.
+
+### Setting up `docs/testing.md`
+
+**Before:** the scrum plan has a testing task almost every week (unit tests, API tests, component
+tests, integration tests), using different tools for backend vs frontend. Rather than that
+knowledge living only inside individual test files, added one reference doc answering: what test
+types exist, which tool/folder each uses, naming conventions, how to run them, and a table
+logging every test file added and which week it maps to (so it doubles as progress-report
+material later without re-reading the whole suite).
+
+**Changed:** created `docs/testing.md` — see that file for the full content. Key conventions
+recorded there:
+- Test file naming mirrors the source file it covers (`test_<thing>.py`)
+- Test function naming reads as a sentence: `test_<condition>_<expected outcome>`
+- One test = one case; don't cram multiple edge cases into one function with several asserts
+- Arrange–Act–Assert structure inside each test body
+
+---
+
 ## Learning plan (from `NorthMedFlow_Timeline_and_Learning_Plan.pdf`)
 
 - [ ] **This week — Python fundamentals + pandas basics.** Functions, loops, lists/dicts,

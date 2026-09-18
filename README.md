@@ -42,3 +42,5 @@ See `backend/README.md` and `frontend/README.md` for how to run each half.
 - `docs/learning-notes.md` — Tomisin's personal learning notes as we pick up Python, pandas, and
   ML concepts alongside the project (see the Learning Path in
   `NorthMedFlow_Timeline_and_Learning_Plan.pdf` in the parent folder).
+- `docs/testing.md` — test strategy: what we test, with what tools, conventions, how to run, and
+  a running log of test coverage per week.

@@ -64,5 +64,22 @@ meeting cadence, Jira/Supabase (Aditi), problem definition draft.
 
 ---
 
+## 2026-09-18 — Week 1: testing strategy doc
+
+**Who:** Tomisin (solo session)
+
+**Done:**
+- Added `docs/testing.md`: test types/tools table (unit + API via pytest, component via Jest/RTL
+  once scaffolded, integration via pytest or manual), backend test naming/structure conventions,
+  how-to-run commands, and a test log table (one row per test file, what it covers, which scrum
+  week it maps to) — logged the existing `test_health.py` as the first row.
+- Frontend (Jest/RTL) conventions section left as a placeholder — that tooling isn't scaffolded
+  yet (Week 2 task), so nothing concrete to document there yet.
+
+**Not done yet (carries to next session):** GitHub remote, supervisor/meeting cadence,
+Jira/Supabase (Aditi), problem definition draft, Jest/RTL scaffolding (Week 2).
+
+---
+
 <!-- Add new entries above this line, newest first is fine too — pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
