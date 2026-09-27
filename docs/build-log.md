@@ -114,5 +114,31 @@ cadence, Jira board setup (Aditi), problem definition draft, Jest/RTL scaffoldin
 
 ---
 
+## 2026-09-22 - Week 1: supervisor confirmed, problem definition drafted
+
+**Who:** Tomisin (solo session)
+
+**Done:**
+- Supervisor confirmed: **Thumeera Wanasinghe Arachchige**. Guidance received: be explicit in
+  the problem definition/lit review about which data is synthetic (community inventory/usage -
+  not accessible for privacy reasons) vs. real (flight/ferry schedules, weather - public), and
+  differentiate NorthMedFlow from existing Canadian drone-delivery research (adjacent problem,
+  not competing - optimizing decisions on infrastructure that already exists vs. building new
+  delivery infrastructure).
+- Drafted the 2-page problem definition (due Sept 23), merging Aditi's cited academic framing
+  with the project's concrete architecture (rule-based baseline + 3 ML components + OR-Tools
+  optimizer + React dashboard/simulator) and both of Thumeera's points above. Formatted to the
+  course spec (cover page, 11pt, 1.5 spacing, 0.75" margins). Kept as a local `.docx` outside
+  this repo (`ENGI 9837+/Problem Definition - NorthMedFlow.docx`) since it's a personal
+  Brightspace submission, not project code/docs.
+- Note: couldn't render the docx to PDF locally to verify the exact page count (no LibreOffice/
+  pandoc on this machine) - word count estimate suggests it lands at ~2 pages, but needs a visual
+  check in Word before submission.
+
+**Not done yet (carries to next session):** add Aditi as a GitHub collaborator, confirm meeting
+cadence with Thumeera, Jira board setup (Aditi), Jest/RTL scaffolding (Week 2).
+
+---
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
