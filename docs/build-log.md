@@ -184,5 +184,21 @@ question with Aditi, literature review (due Oct 7).
 
 ---
 
+## 2026-09-27 - Week 2: Jira board and supervisor meeting cadence confirmed done (Aditi)
+
+**Who:** Tomisin (solo session)
+
+**Done:**
+- Aditi confirms the Jira board is set up and meeting cadence with Thumeera is confirmed. Tomisin
+  hasn't used Jira yet and will get a walkthrough from Aditi directly, since she built the board
+  structure. No GitHub-Jira app link (per the earlier org-vs-personal-repo decision), so ticket
+  status updates are manual - ticket keys in branch names/commits (per `git-workflow.md`) are the
+  practical way to keep them traceable without the automatic link.
+
+**Not done yet (carries to next session):** get Jira walkthrough from Aditi, resolve the
+real-weather/NL-data question with her, literature review (due Oct 7).
+
+---
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
