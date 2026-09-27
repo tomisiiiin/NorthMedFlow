@@ -26,13 +26,23 @@ full page refresh).
 npm run build
 ```
 
+## Run tests
+
+```bash
+npm test
+```
+
+Uses [Vitest](https://vitest.dev/) + [React Testing Library](https://testing-library.com/react)
+(not Jest - Vitest plugs directly into this project's existing Vite config, no separate setup
+needed). See `docs/testing.md` for conventions.
+
 ## Folder structure (grows from Week 4 onward)
 
 ```
 src/
-  main.jsx      entry point, mounts <App /> into index.html
-  App.jsx       root component - routing/layout added Week 4
-  ...           components/, views/, api client, etc. added as we build features
+  main.jsx        entry point, mounts <App /> into index.html
+  App.jsx         root component - routing/layout added Week 4
+  App.test.jsx    component test, co-located next to the component it covers
+  test/setup.js   loaded before every test file - registers jest-dom matchers
+  ...             components/, views/, api client, etc. added as we build features
 ```
-
-Testing (Jest + React Testing Library) gets scaffolded in Week 2.

@@ -50,7 +50,16 @@ task, named `feat/<short-name>` / `fix/<short-name>` / `chore/<short-name>`.
    ```
 6. **Open a Pull Request** on github.com - a "Compare & pull request" button appears right after
    a push like that. Base: `main` ← Compare: `feat/db-schema`. Shows a diff of exactly what
-   changed.
+   changed. Write the description using this template (Aditi's convention, adopted from PR #2):
+
+   ```markdown
+   ## What this includes
+   - Bullet list of what actually changed / was added
+
+   ## Validation
+   - How you checked it works (tests run, manual check, output verified, etc.)
+   ```
+
 7. **Quick review** - one of us reads through it, comments if needed (2-person team, no formal
    process). Then **squash merge** on GitHub - lands on `main` as one clean commit - and delete
    the branch (GitHub offers a button for this right after merging).
