@@ -19,11 +19,13 @@ Two audiences care about this, for different reasons:
 |---|---|---|---|
 | Unit tests | pytest | `backend/app/tests/` | pure logic in isolation - scoring formulas, feature engineering, one function at a time, no network/DB |
 | API tests | pytest + `TestClient` | `backend/app/tests/` | FastAPI endpoints end-to-end (request in → response out), in-process, no real server |
-| Component tests | Jest + React Testing Library | `frontend/src/**/*.test.jsx` | one React component's rendered output/behavior in isolation |
+| Component tests | Vitest + React Testing Library | `frontend/src/**/*.test.jsx` | one React component's rendered output/behavior in isolation |
 | Integration tests | pytest (backend) / manual+scripted (full stack) | `backend/app/tests/` or noted manually | multiple pieces working together - e.g. data → API → prioritization → response |
 
-Frontend testing tools (Jest/RTL) aren't scaffolded yet - that's a Week 2 task per the scrum
-plan. This doc gets a "Frontend conventions" section filled in once that's set up.
+Note: the scrum plan names "Jest" for component tests; we used **Vitest** instead since the
+frontend is a Vite project - Vitest plugs directly into the existing `vite.config.js` (no
+separate config to maintain) and is faster, while keeping the same Jest-compatible API
+(`describe`/`it`/`expect`) so the testing conventions below are unaffected either way.
 
 ## Backend conventions (pytest)
 
@@ -40,20 +42,43 @@ plan. This doc gets a "Frontend conventions" section filled in once that's set u
 
 ### Running backend tests
 
+Run from the **repo root** (`NorthMedFlow/`), not from inside `backend/`. Some tests (e.g.
+`test_data_pipeline.py`) import scripts as `backend.scripts.<module>`, which only resolves when
+the repo root is on the Python path - that happens automatically when `pytest`/`python -m pytest`
+is invoked from there, but not when run from inside `backend/` itself.
+
 ```bash
+# activate the venv from backend/, then cd back to the repo root before running pytest
 cd backend
 .venv/Scripts/activate          # or: .venv\Scripts\Activate.ps1 on PowerShell
-pytest              # run everything
-pytest -v           # verbose - lists every test name + result
-pytest app/tests/test_health.py   # run one file
-pytest -k scoring    # run only tests whose name contains "scoring"
+cd ..
+
+pytest backend/app/tests                       # run everything
+pytest backend/app/tests -v                    # verbose - lists every test name + result
+pytest backend/app/tests/test_health.py        # run one file
+pytest backend/app/tests -k scoring            # run only tests whose name contains "scoring"
 ```
 
-## Frontend conventions (Jest + React Testing Library) - TBD, Week 2
+## Frontend conventions (Vitest + React Testing Library)
 
-Placeholder - fill in once Jest/RTL is scaffolded: naming convention, how to query rendered
-components (prefer role/text queries over CSS selectors - mirrors how a real user finds things),
-how to run (`npm test`).
+- **File naming:** `<Component>.test.jsx`, co-located next to the component it covers (e.g.
+  `App.jsx` → `App.test.jsx` in the same folder) - unlike the backend's separate `tests/` folder,
+  since this is the common RTL/Vitest convention.
+- **Query by role/text, not CSS selectors:** `screen.getByRole('heading', { name: '...' })`
+  rather than `container.querySelector('.some-class')` - queries the way a real user or screen
+  reader identifies elements, and doesn't break just because a class name changes.
+- **`render()` + `screen`** from `@testing-library/react` mounts a component into a fake DOM
+  (`jsdom`) and lets you query/assert against it, same Arrange-Act-Assert shape as backend tests.
+- **`@testing-library/jest-dom`** (loaded once via `src/test/setup.js`) adds matchers like
+  `toBeInTheDocument()` - configured in `vite.config.js`'s `test.setupFiles`, so every test file
+  gets it automatically.
+
+### Running frontend tests
+
+```bash
+cd frontend
+npm test              # runs Vitest in watch mode - reruns on file save, press q to quit
+```
 
 ## Test log
 
@@ -63,6 +88,8 @@ Keeps this doc in sync with the actual suite without having to read every test f
 | Date | Week | File | Covers |
 |---|---|---|---|
 | 2026-09-18 | 1 | `backend/app/tests/test_health.py` | `/health` endpoint returns 200 + expected body - smoke test proving the test setup itself works before writing anything that matters |
+| 2026-09-25 | 2 | `backend/app/tests/test_data_pipeline.py` | Synthetic usage-data generator functions (`date_range`, `seasonal_factor`, `weekday_factor`, `generate_usage`) - Aditi's data pipeline |
+| 2026-09-27 | 2 | `frontend/src/App.test.jsx` | `App` renders the NorthMedFlow heading - first frontend test, proving Vitest/RTL setup works |
 
 <!-- Add a row per test file (or per meaningful batch of tests added in one file), not per
 individual test function - keep this scannable. -->
