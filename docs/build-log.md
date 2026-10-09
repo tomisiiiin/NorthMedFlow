@@ -160,10 +160,15 @@ cadence with Thumeera, Jira board setup (Aditi), Jest/RTL scaffolding (Week 2).
   bumping `pydantic` from 2.9.2 to 2.11.7 (a sub-dependency, `realtime`, requires >=2.11.7) -
   verified the full existing test suite still passes at the bumped version before locking it in.
 - Flagged for discussion with Aditi (not yet resolved): `generate_weather_data.py` and
-  `generate_transport_data.py` are currently fully synthetic, and use non-NL communities (Iqaluit,
-  Yellowknife, Whitehorse, Inuvik, Churchill) rather than real ECCC weather / NL flight-ferry data
-  as the scrum plan and supervisor guidance call for. Only inventory/usage data was meant to be
-  synthetic.
+  `generate_transport_data.py` are currently fully synthetic, rather than pulling any real
+  weather/transport data as the scrum plan and supervisor guidance call for. Correction to an
+  earlier note here: the project's scope is remote Northern communities generally (per the MVP
+  doc), not Newfoundland-and-Labrador-specific - the scrum plan's "NL flight/ferry schedule data"
+  line is just one accessible real-data source to pull from (convenient for a Memorial University
+  team), not a requirement that the simulated communities be NL-only. Aditi's community choices
+  (Iqaluit, Yellowknife, Whitehorse, Inuvik, Churchill) are consistent with the project's actual
+  scope. The real open question is just real vs. synthetic for weather/transport, not geography.
+  Only inventory/usage data was meant to be synthetic.
 - Linked local repo to the shared Supabase project via the CLI (`npx supabase login` +
   `npx supabase link --project-ref <ref>`) - Aditi added Tomisin as a project member first. No
   GitHub-Supabase integration needed; this uses the CLI + migrations-as-code approach instead,
@@ -179,8 +184,24 @@ cadence with Thumeera, Jira board setup (Aditi), Jest/RTL scaffolding (Week 2).
   it done.
 
 **Not done yet (carries to next session):** add Aditi as a GitHub collaborator (if not already),
-confirm meeting cadence with Thumeera, Jira board setup (Aditi), resolve the real-weather/NL-data
+confirm meeting cadence with Thumeera, Jira board setup (Aditi), resolve the real-vs-synthetic weather/transport-data
 question with Aditi, literature review (due Oct 7).
+
+---
+
+## 2026-09-27 - Week 2: Jira board and supervisor meeting cadence confirmed done (Aditi)
+
+**Who:** Tomisin (solo session)
+
+**Done:**
+- Aditi confirms the Jira board is set up and meeting cadence with Thumeera is confirmed. Tomisin
+  hasn't used Jira yet and will get a walkthrough from Aditi directly, since she built the board
+  structure. No GitHub-Jira app link (per the earlier org-vs-personal-repo decision), so ticket
+  status updates are manual - ticket keys in branch names/commits (per `git-workflow.md`) are the
+  practical way to keep them traceable without the automatic link.
+
+**Not done yet (carries to next session):** get Jira walkthrough from Aditi, resolve the
+real-vs-synthetic weather/transport-data question with her, literature review (due Oct 7).
 
 ---
 
