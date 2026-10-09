@@ -61,8 +61,9 @@ task, named `feat/<short-name>` / `fix/<short-name>` / `chore/<short-name>`.
    ```
 
 7. **Quick review** - one of us reads through it, comments if needed (2-person team, no formal
-   process). Then **squash merge** on GitHub - lands on `main` as one clean commit - and delete
-   the branch (GitHub offers a button for this right after merging).
+   process). Then **squash merge** on GitHub - lands on `main` as one clean commit. **Don't
+   delete the branch after merging** - we keep merged branches around so the full set of
+   work/branches stays visible and traceable, rather than only living in `main`'s commit log.
 8. **Get the merged changes onto your own machine** (merging on GitHub does *not* update your
    local copy automatically):
    ```bash
