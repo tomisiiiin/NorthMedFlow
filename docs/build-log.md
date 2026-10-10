@@ -205,5 +205,61 @@ real-vs-synthetic weather/transport-data question with her, literature review (d
 
 ---
 
+## 2026-10-09 to 10-10 - Week 3: real weather data pulled and cleaned
+
+**Who:** Tomisin (solo session)
+
+**Done:**
+- Confirmed the 5 communities are consistent everywhere: all 5 synthetic-data generator scripts
+  and the actual seeded database migration (`seed_base_data.sql`) agree. All 3 Northern
+  territories are represented:
+  - Iqaluit (Nunavut)
+  - Yellowknife (Northwest Territories)
+  - Whitehorse (Yukon)
+  - Inuvik (Northwest Territories)
+  - Churchill (Manitoba)
+- Decided scope: 3 full calendar years (2023-2025), not just 1 - a single year can't show a model
+  what a bad winter vs. a mild one looks like. 2026 deliberately excluded since it's not a
+  complete year yet.
+- Found real ECCC station IDs via their official Station Inventory CSV (not guessed, not trusted
+  from search snippets) - cross-checked every station's coordinates against known airport
+  locations before using it.
+- New script: `backend/scripts/pull_real_weather_data.py`. Pulls daily data from ECCC's bulk CSV
+  endpoint, caches raw downloads under `data/raw/eccc_weather/` (gitignored), cleans into the
+  same schema as `synthetic_weather_observations.csv` (so either file loads the same way), writes
+  `data/real_weather_observations_2023_2025.csv`.
+- **Bug found and fixed:** the first run showed 61.6% missing precipitation - investigated rather
+  than accepted. Root cause: the obvious "A" (main airport) station for Iqaluit (Nunavut),
+  Whitehorse (Yukon), and Inuvik (NWT) each report precipitation as ECCC-flagged `'M'` (Missing)
+  for all 3 years - a real ECCC limitation, not a parsing bug (many Northern automated stations
+  lack a working precip gauge, since gauges ice over). Fixed by swapping each for a co-located
+  alternate station (verified by coordinates, within 1-3km of the original) that does report
+  precipitation: Iqaluit -> IQALUIT CLIMATE (42503), Whitehorse -> WHITEHORSE AUTO (48168),
+  Inuvik -> INUVIK CLIMATE (41883). Yellowknife (NWT) and Churchill (Manitoba)'s original stations
+  were fine. After the fix: 6.6% missing precipitation, 4.7% missing temperature - realistic rates
+  for real sensor data, not a red flag.
+- **Known gap, not yet resolved:** `snowfall_cm` (ECCC's "Total Snow" field) is ~100% missing for
+  4 of 5 communities (Yellowknife is the exception, 2% missing) - automated stations generally
+  don't report new daily snowfall, that traditionally needed a human with a ruler. Checked "Snow
+  on Ground" (depth) as an alternative - 61%+ populated - but it measures something different
+  (standing snow depth, not that day's new snowfall), so substituting it would change what the
+  `snowfall_cm` column means. Since that's Aditi's schema, left as-is (null, documented) rather
+  than silently redefining it - flagging to her async rather than blocking on a full discussion,
+  given the team size. Default for now: leave null, revisit if the ML models (Week 7-8 transport-
+  disruption risk) need it.
+- **Also noted:** `wind_speed_kmh` (mapped from ECCC's max-gust field, since there's no average-
+  wind column in the daily product) is missing 26-71% depending on station - present but sparse,
+  not a blocker, just a known limitation of this specific data product.
+- Citation for the report: Environment and Climate Change Canada, Historical Climate Data
+  (climate.weather.gc.ca), Open Government Licence - Canada. Full citation + station list in the
+  script's module docstring.
+
+**Not done yet (carries to next session):** unit tests for schema/data validation (the other half
+of this Week 3 item - should explicitly test for the missing-data patterns found here, not just
+happy-path schema shape), SQLAlchemy models / Supabase client (Aditi), resolving the snowfall_cm
+question with Aditi, loading this CSV into the actual `weather_observations` table.
+
+---
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
