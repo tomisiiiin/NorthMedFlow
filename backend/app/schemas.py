@@ -1,0 +1,37 @@
+
+"""Pydantic schemas for NorthMedFlow API requests and responses."""
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class CommunityCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    community: str = Field(min_length=1, max_length=200)
+    province_territory: str = Field(min_length=1, max_length=100)
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+class CommunityUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    community: str | None = Field(default=None, min_length=1, max_length=200)
+    province_territory: str | None = Field(
+        default=None, min_length=1, max_length=100
+    )
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+class CommunityResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    community: str
+    province_territory: str
+    latitude: float | None
+    longitude: float | None
+    created_at: datetime
