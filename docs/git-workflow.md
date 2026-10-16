@@ -60,10 +60,16 @@ task, named `feat/<short-name>` / `fix/<short-name>` / `chore/<short-name>`.
    - How you checked it works (tests run, manual check, output verified, etc.)
    ```
 
-   Also add a label from GitHub's default set (no custom labels needed for a team this size):
-   `bug` (fixes something broken), `enhancement` (new feature/capability), or `documentation`
-   (doc-only changes). A PR can have more than one, e.g. a PR that adds something new and fixes
-   a bug found along the way gets both `enhancement` and `bug`.
+   Also add labels - one **type** label, plus **area** label(s) if the PR touches specific parts
+   of the codebase:
+
+   - Type (GitHub's default set): `bug` (fixes something broken), `enhancement` (new feature/
+     capability), or `documentation` (doc-only changes).
+   - Area (custom, matching the project's actual structure): `backend`, `frontend`, `database`,
+     `ml`. Skip area labels entirely for cross-cutting/process changes (e.g. a build-log update).
+
+   A PR can have more than one of either - e.g. a PR adding a new backend feature that also
+   touches the database gets `enhancement` + `backend` + `database`.
 
 7. **Quick review** - one of us reads through it, comments if needed (2-person team, no formal
    process). Then **squash merge** on GitHub - lands on `main` as one clean commit. **Don't
