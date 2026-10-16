@@ -261,5 +261,45 @@ question with Aditi, loading this CSV into the actual `weather_observations` tab
 
 ---
 
+## 2026-10-16 - Week 3: schema/data validation tests for weather data
+
+**Who:** Tomisin (solo session)
+
+**Why this approach** (vs. a plain "does the CSV have the right columns" test): the real-weather-
+data pull last session showed that a script can run cleanly and still produce broken data - the
+precipitation bug wasn't a crash or a parse error, it was 61.6% of a column silently empty. A
+shape-only test would have passed that file without noticing. So these tests check the *content*
+is plausible, not just that the file *parses*: value ranges, non-negativity, and - the check that
+matters most - missing-data rate per field per community, since a structural reporting gap (a
+whole field unreported by a source) looks statistically different from normal sensor noise
+(2-13% in our real data) and that difference is exactly what the threshold check is built to
+catch automatically next time, instead of needing another manual investigation.
+
+**Done:**
+- New `backend/app/validation/weather.py`: reusable validator (`validate_weather_rows`), not
+  pytest-specific - usable by both real and synthetic weather data since they share a schema.
+  Checks: required columns, known communities only, plausible temperature range, non-negative
+  precip/snow/wind, parseable dates, and missing-rate-per-field-per-location over 50%.
+- Deliberately exempted `snowfall_cm` and `wind_speed_kmh` from the missing-rate check, with the
+  reasoning written directly into the code: these are gaps we already investigated and accepted
+  (see the 10-09/10-10 entry below), not something that should keep failing the suite every run.
+  Picked 50% as the threshold because it's well above our real data's normal 2-13% gap rate, so
+  it only trips for a genuine structural problem.
+- New `backend/app/tests/test_weather_validation.py`, 11 tests, using small hand-written sample
+  rows rather than the real pulled CSV - so the suite runs the same way for Aditi or a grader who
+  hasn't run the pull script (`data/` is gitignored). One additional test checks the real file
+  too, but skips rather than fails if it's absent locally.
+- Caught a live example of exactly the failure mode these tests exist for: running them against
+  the real file initially failed on `snowfall_cm`/`wind_speed_kmh` (the already-known gaps) before
+  the exemption was added - confirmed the check actually works before trusting it.
+- All 17 backend tests pass (4 existing + 2 health/pipeline + 11 new), including live against
+  `data/real_weather_observations_2023_2025.csv`.
+
+**Not done yet (carries to next session):** SQLAlchemy models / Supabase client (Aditi), loading
+the cleaned weather CSV into the actual `weather_observations` table, equivalent validation for
+Aditi's own data (her own responsibility per-PR going forward, not this ticket).
+
+---
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
