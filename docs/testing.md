@@ -90,6 +90,7 @@ Keeps this doc in sync with the actual suite without having to read every test f
 | 2026-09-18 | 1 | `backend/app/tests/test_health.py` | `/health` endpoint returns 200 + expected body - smoke test proving the test setup itself works before writing anything that matters |
 | 2026-09-25 | 2 | `backend/app/tests/test_data_pipeline.py` | Synthetic usage-data generator functions (`date_range`, `seasonal_factor`, `weekday_factor`, `generate_usage`) - Aditi's data pipeline |
 | 2026-09-27 | 2 | `frontend/src/App.test.jsx` | `App` renders the NorthMedFlow heading - first frontend test, proving Vitest/RTL setup works |
+| 2026-10-16 | 3 | `backend/app/tests/test_weather_validation.py` | Validates weather_observations-shaped data: required columns, known communities, plausible temperature range, non-negative fields, parseable dates, and missing-data rate per field/location (the check that would've auto-caught the precipitation bug from the real-weather-data pull). Runs against hand-written sample rows plus, if present locally, the real pulled CSV. |
 
 <!-- Add a row per test file (or per meaningful batch of tests added in one file), not per
 individual test function - keep this scannable. -->
