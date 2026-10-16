@@ -60,6 +60,11 @@ task, named `feat/<short-name>` / `fix/<short-name>` / `chore/<short-name>`.
    - How you checked it works (tests run, manual check, output verified, etc.)
    ```
 
+   Also add a label from GitHub's default set (no custom labels needed for a team this size):
+   `bug` (fixes something broken), `enhancement` (new feature/capability), or `documentation`
+   (doc-only changes). A PR can have more than one, e.g. a PR that adds something new and fixes
+   a bug found along the way gets both `enhancement` and `bug`.
+
 7. **Quick review** - one of us reads through it, comments if needed (2-person team, no formal
    process). Then **squash merge** on GitHub - lands on `main` as one clean commit. **Don't
    delete the branch after merging** - we keep merged branches around so the full set of
