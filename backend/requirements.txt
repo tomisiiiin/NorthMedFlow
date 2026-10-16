@@ -16,3 +16,9 @@ pydantic==2.11.7
 # Week 2: data pipeline scripts (backend/scripts/load_*.py) write to Supabase.
 supabase==2.31.0
 python-dotenv==1.2.3
+
+
+# Week 2: SQLAlchemy ORM and PostgreSQL connection
+SQLAlchemy>=2.0,<3.0
+psycopg[binary]>=3.2,<4.0
+
