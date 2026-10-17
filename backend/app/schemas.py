@@ -56,3 +56,27 @@ class SupplyResponse(BaseModel):
     category: str
     unit: str
     created_at: datetime
+
+class InventoryCreate(BaseModel):
+    facility_id: UUID
+    product_id: UUID
+    quantity_on_hand: int = Field(default=0, ge=0)
+    reorder_point: int = Field(default=0, ge=0)
+
+
+class InventoryUpdate(BaseModel):
+    facility_id: UUID | None = None
+    product_id: UUID | None = None
+    quantity_on_hand: int | None = Field(default=None, ge=0)
+    reorder_point: int | None = Field(default=None, ge=0)
+
+
+class InventoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    facility_id: UUID
+    product_id: UUID
+    quantity_on_hand: int
+    reorder_point: int
+    updated_at: datetime
