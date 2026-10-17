@@ -35,3 +35,24 @@ class CommunityResponse(BaseModel):
     latitude: float | None
     longitude: float | None
     created_at: datetime
+
+class SupplyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    category: str = Field(min_length=1, max_length=100)
+    unit: str = Field(min_length=1, max_length=50)
+
+
+class SupplyUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    category: str | None = Field(default=None, min_length=1, max_length=100)
+    unit: str | None = Field(default=None, min_length=1, max_length=50)
+
+
+class SupplyResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    category: str
+    unit: str
+    created_at: datetime
