@@ -14,12 +14,33 @@ pydantic), and auto-generates interactive API docs for free at /docs.
 """
 
 from fastapi import FastAPI
+from app.routers import communities, supplies, inventory, transport_conditions
 
 app = FastAPI(
     title="NorthMedFlow API",
     description="Decision-support API for prioritizing medical supply shipments "
     "to remote Northern communities.",
     version="0.1.0",
+)
+
+app.include_router(
+    communities.router,
+    prefix="/communities",
+    tags=["Communities"],
+)
+
+app.include_router(
+    supplies.router,
+    prefix="/supplies",
+    tags=["Supplies"],
+)
+
+app.include_router(inventory.router, prefix="/inventory", tags=["Inventory"])
+
+app.include_router(
+    transport_conditions.router,
+    prefix="/transport-conditions",
+    tags=["Transport Conditions"],
 )
 
 
