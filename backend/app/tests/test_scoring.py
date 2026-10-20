@@ -118,3 +118,85 @@ def test_rank_supplies_orders_most_urgent_first():
 
     assert ranked[0].product == "Insulin"
     assert ranked[1].product == "Adhesive Bandages"
+
+
+def test_zero_stock_produces_zero_days_remaining():
+    assert calculate_days_remaining(
+        quantity_on_hand=0,
+        average_daily_usage=5,
+    ) == 0
+
+
+def test_longer_delivery_time_increases_priority_score():
+    fast_delivery = PriorityInput(
+        facility="Iqaluit",
+        product="Insulin",
+        quantity_on_hand=20,
+        average_daily_usage=2,
+        delivery_time_days=5,
+        criticality="essential",
+    )
+    slow_delivery = PriorityInput(
+        facility="Iqaluit",
+        product="Insulin",
+        quantity_on_hand=20,
+        average_daily_usage=2,
+        delivery_time_days=12,
+        criticality="essential",
+    )
+
+    fast_result = score_supply(fast_delivery)
+    slow_result = score_supply(slow_delivery)
+
+    assert slow_result.buffer_days < fast_result.buffer_days
+    assert slow_result.priority_score > fast_result.priority_score
+    assert slow_result.priority_score - fast_result.priority_score == 7
+
+
+def test_zero_delivery_time_uses_days_remaining_as_buffer():
+    buffer = calculate_buffer_days(
+        days_remaining=8,
+        delivery_time_days=0,
+    )
+
+    assert buffer == 8
+
+
+def test_default_criticality_matches_essential():
+    default_score = calculate_priority_score(buffer_days=5)
+    essential_score = calculate_priority_score(
+        buffer_days=5,
+        criticality="essential",
+    )
+
+    assert default_score == essential_score
+
+
+def test_rank_supplies_returns_empty_list_for_empty_input():
+    assert rank_supplies([]) == []
+
+
+def test_vital_supply_can_outrank_more_urgent_essential_supply():
+    vital = PriorityInput(
+        facility="Iqaluit",
+        product="Vital Supply",
+        quantity_on_hand=20,
+        average_daily_usage=2,
+        delivery_time_days=5,
+        criticality="vital",
+    )
+    essential = PriorityInput(
+        facility="Inuvik",
+        product="Essential Supply",
+        quantity_on_hand=10,
+        average_daily_usage=2,
+        delivery_time_days=9,
+        criticality="essential",
+    )
+
+    ranked = rank_supplies([essential, vital])
+
+    assert ranked[0].product == "Vital Supply"
+    assert ranked[0].priority_score == 25
+    assert ranked[1].product == "Essential Supply"
+    assert ranked[1].priority_score == 24
