@@ -91,6 +91,7 @@ Keeps this doc in sync with the actual suite without having to read every test f
 | 2026-09-25 | 2 | `backend/app/tests/test_data_pipeline.py` | Synthetic usage-data generator functions (`date_range`, `seasonal_factor`, `weekday_factor`, `generate_usage`) - Aditi's data pipeline |
 | 2026-09-27 | 2 | `frontend/src/App.test.jsx` | `App` renders the NorthMedFlow heading - first frontend test, proving Vitest/RTL setup works |
 | 2026-10-16 | 3 | `backend/app/tests/test_weather_validation.py` | Validates weather_observations-shaped data: required columns, known communities, plausible temperature range, non-negative fields, parseable dates, and missing-data rate per field/location (the check that would've auto-caught the precipitation bug from the real-weather-data pull). Runs against hand-written sample rows plus, if present locally, the real pulled CSV. |
+| 2026-10-17 | 4 | `backend/app/tests/test_scoring.py` | V1 prioritization formula (`app/scoring.py`): days-remaining/buffer-days math, zero and negative usage/buffer edge cases, criticality ordering (vital > essential > non_essential), unknown-criticality fallback, and full ranking of multiple supplies. |
 
 <!-- Add a row per test file (or per meaningful batch of tests added in one file), not per
 individual test function - keep this scannable. -->

@@ -301,5 +301,44 @@ Aditi's own data (her own responsibility per-PR going forward, not this ticket).
 
 ---
 
+## 2026-10-17 - Week 4: V1 prioritization scoring formula
+
+**Who:** Tomisin (solo session)
+
+**Why this approach:** "days remaining" alone doesn't capture real urgency - 20 days of stock
+sounds fine until the next shipment is 25 days out. The real risk signal is the gap between the
+two (`buffer_days`). Checked the actual schema before building this (not just the scrum plan's
+wording): `medical_products.category` turned out to be a product-type label (PPE, Wound Care,
+etc.), not a VEN criticality rating as assumed - confirmed by looking at the real seeded data, not
+guessed. Same for transport capacity: no weight/volume field exists anywhere in `medical_products`,
+`shipments`, or `transport_conditions`.
+
+Given it's a weekend with Week 4 due Sunday, decided not to block on adding those columns (that's
+real domain work - deciding "is N95 Respirators Vital or Essential" for 20 products takes
+judgment, not just a migration) or rush a guess at it either. Instead: built the formula as a pure
+function that already takes `criticality` as a parameter, fully tested, so it needs zero code
+changes once real VEN data exists - only the value changes, not the logic. Defaults to
+"essential" (the middle weight) as an explicit, documented placeholder in the meantime. Capacity-
+constrained allocation (fitting the ranked list into an actual shipment's limit) is left for the
+Week 9 optimization engine, as originally scoped - V1 only produces a priority order.
+
+**Done:**
+- New `backend/app/scoring.py`: `calculate_days_remaining`, `calculate_buffer_days`,
+  `calculate_priority_score`, `score_supply`, `rank_supplies`. Subtracts buffer_days from a scaled
+  criticality weight rather than dividing by it, specifically so zero/negative buffer (the cases
+  that matter most) don't need special-casing.
+- New `backend/app/tests/test_scoring.py`, 14 tests covering the edge cases that would break a
+  naive version: zero/negative usage, zero and negative buffer, criticality ordering (vital >
+  essential > non_essential at the same buffer), unknown criticality falling back safely, and a
+  full ranking test.
+- All 31 backend tests pass (17 existing + 14 new).
+
+**Not done yet (carries to next session):** flag the criticality/weight schema gap to Aditi async
+(not blocking); React routing/layout + Community & Inventory views; component tests; Dashboard +
+placeholder Risk View; wiring prioritization output into the UI; the end-to-end manual test;
+Progress Report 1 draft (due Oct 23).
+
+---
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
