@@ -1,4 +1,3 @@
-
 """SQLAlchemy models for NorthMedFlow's existing Supabase tables."""
 
 import uuid
@@ -32,7 +31,13 @@ class Facility(Base):
 
 class MedicalProduct(Base):
     __tablename__ = "medical_products"
-    __table_args__ = {"schema": "public"}
+    __table_args__ = (
+        CheckConstraint(
+            "criticality IN ('vital', 'essential', 'non_essential')",
+            name="medical_products_criticality_check",
+        ),
+        {"schema": "public"},
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), primary_key=True,
@@ -40,6 +45,12 @@ class MedicalProduct(Base):
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(Text, nullable=False)
+    criticality: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+        default="essential",
+        server_default=text("'essential'"),
+    )
     unit: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[object] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),

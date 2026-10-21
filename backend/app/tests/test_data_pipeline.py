@@ -1,6 +1,6 @@
 from datetime import date
 
-from backend.scripts.generate_usage_data import (
+from scripts.generate_usage_data import (
     date_range,
     seasonal_factor,
     weekday_factor,
