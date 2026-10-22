@@ -1,9 +1,19 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout'
+import CommunityView from './views/CommunityView'
+import InventoryView from './views/InventoryView'
+
 function App() {
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-2 text-slate-800">
-      <h1 className="text-3xl font-semibold">NorthMedFlow</h1>
-      <p className="text-slate-500">Frontend skeleton - Tailwind CSS is wired up.</p>
-    </div>
+    <Routes>
+      <Route element={<Layout />}>
+        {/* No dedicated home page yet - land on Communities until the
+            Week 5 dashboard exists. */}
+        <Route index element={<Navigate to="/communities" replace />} />
+        <Route path="communities" element={<CommunityView />} />
+        <Route path="inventory" element={<InventoryView />} />
+      </Route>
+    </Routes>
   )
 }
 
