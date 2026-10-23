@@ -338,6 +338,49 @@ Week 9 optimization engine, as originally scoped - V1 only produces a priority o
 placeholder Risk View; wiring prioritization output into the UI; the end-to-end manual test;
 Progress Report 1 draft (due Oct 23).
 
+## 2026-10-22 - Week 4: React routing/layout, Community & Inventory views wired to real endpoints
+
+**Who:** Tomisin (solo session)
+
+**Why this approach:** the frontend was still a static placeholder page with nothing connected to
+the database. Checked the actual backend before building: `GET /inventory/` only returns
+`facility_id`/`product_id` as raw UUIDs (`InventoryResponse` has no joined names), so the
+Inventory view fetches communities and supplies too and matches them up by id client-side -
+normal frontend pattern, no backend change needed. Also found the backend had no CORS middleware
+at all - without it the browser silently blocks every request from the frontend dev server
+(localhost:5173) to the API (localhost:8000), since different ports count as different origins.
+Added `react-router-dom` for page navigation instead of static text, since the app now has more
+than one real page.
+
+**Done:**
+- CORS middleware on `backend/app/main.py`, scoped to `localhost:5173` for now.
+- `frontend/src/api/client.js`: fetch functions for communities/supplies/inventory, backend URL
+  read from `VITE_API_URL` with `localhost:8000` as the local-dev fallback.
+- `frontend/src/components/Layout.jsx`: shared nav/header, routes render into it via `<Outlet />`.
+- `frontend/src/views/CommunityView.jsx` and `InventoryView.jsx`, wired to real endpoints.
+  Inventory view does the facility/product id-to-name join described above, with a fallback
+  label ("Unknown facility/product") instead of crashing on an unmatched id.
+- Routing set up in `App.jsx`/`main.jsx` (`/communities`, `/inventory`, `/` redirects to
+  `/communities` - no dashboard yet, that's Week 5).
+- Rewrote `App.test.jsx`: the old test checked for a static heading that no longer renders now
+  that `App` renders routes - not a new feature test, just fixing one the routing change broke.
+- Component tests for the two new views (`CommunityView.test.jsx`, `InventoryView.test.jsx`)
+  written locally but held out of this push on purpose - Jira has them as a separate ticket from
+  this one, so they go in their own PR instead of getting bundled in.
+- 83 backend tests + 7 frontend tests passing on this branch before push.
+
+**Checked, not a bug:** Aditi's `criticality` column (PR #10) is real and fully populated for all
+20 products, but nothing reads it yet - `SupplyResponse` in `backend/app/schemas.py` still doesn't
+expose `criticality`, and nothing calls `backend/app/scoring.py` from a router. The formula itself
+was never affected by this (it already took criticality as a parameter and is tested against all
+three values); what's missing is the wiring from real per-product data into it, which is Week 5's
+"wire prioritization output into UI" task, not this one.
+
+**Not done yet (carries to next session):** component tests PR for Community/Inventory views
+(next Jira ticket); exposing `criticality` through `SupplyResponse` and wiring `scoring.py` into
+an endpoint; Dashboard + placeholder Risk View; the end-to-end manual test; Progress Report 1
+draft (due Oct 23).
+
 ---
 
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay

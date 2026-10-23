@@ -14,6 +14,7 @@ pydantic), and auto-generates interactive API docs for free at /docs.
 """
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from app.routers import communities, supplies, inventory, transport_conditions
 
 app = FastAPI(
@@ -21,6 +22,18 @@ app = FastAPI(
     description="Decision-support API for prioritizing medical supply shipments "
     "to remote Northern communities.",
     version="0.1.0",
+)
+
+# Without this, the browser blocks every request from the frontend dev
+# server (localhost:5173) to this API (localhost:8000) - different ports
+# count as a different origin, and FastAPI doesn't allow cross-origin
+# requests by default. Dev-only origins for now; a real deployed frontend
+# URL gets added here once this goes beyond local development.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 app.include_router(
