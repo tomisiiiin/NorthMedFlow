@@ -23,3 +23,7 @@ export function fetchSupplies() {
 export function fetchInventory() {
   return getJson('/inventory/')
 }
+
+export function fetchPriorities() {
+  return getJson('/priorities/')
+}

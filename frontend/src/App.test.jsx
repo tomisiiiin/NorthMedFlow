@@ -22,13 +22,17 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Inventory' })).toBeInTheDocument()
   })
 
-  it('redirects the index route to /communities', async () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <App />
-      </MemoryRouter>,
-    )
+  it('redirects the index route to /dashboard', async () => {
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <App />
+    </MemoryRouter>,
+  )
 
-    expect(await screen.findByRole('columnheader', { name: 'Name' })).toBeInTheDocument()
-  })
+  expect(
+    await screen.findByRole('heading', { name: 'Dashboard' }),
+  ).toBeInTheDocument()
+})
+
+
 })
