@@ -15,8 +15,13 @@ pydantic), and auto-generates interactive API docs for free at /docs.
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import communities, supplies, inventory, transport_conditions
-
+from app.routers import (
+    communities,
+    supplies,
+    inventory,
+    transport_conditions,
+    priorities,
+)
 app = FastAPI(
     title="NorthMedFlow API",
     description="Decision-support API for prioritizing medical supply shipments "
@@ -56,6 +61,11 @@ app.include_router(
     tags=["Transport Conditions"],
 )
 
+app.include_router(
+    priorities.router,
+    prefix="/priorities",
+    tags=["Priorities"],
+)
 
 @app.get("/health")
 def health_check() -> dict:

@@ -118,3 +118,24 @@ class TransportConditionResponse(BaseModel):
     delay_hours: float
     disruption_reason: str | None
     observed_at: datetime
+
+class PriorityResponse(BaseModel):
+    facility_id: UUID
+    facility_name: str
+    community: str
+
+    product_id: UUID
+    product_name: str
+    category: str
+    criticality: str
+
+    quantity_on_hand: int
+    reorder_point: int
+
+    average_daily_usage: float | None
+    delivery_time_days: float | None
+
+    days_remaining: float | None
+    buffer_days: float | None
+    priority_score: float | None
+    priority_rank: int | None
