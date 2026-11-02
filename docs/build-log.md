@@ -383,5 +383,23 @@ draft (due Oct 23).
 
 ---
 
+## 2026-10-31 - SCRUM-32: synthetic historical usage time series
+
+**Who:** Aditi
+
+**Why this approach:** Historical daily usage data is needed to support demand analysis and future forecasting. Since real community-level medical supply usage data is not available, this ticket uses reproducible synthetic data. A fixed random seed makes the dataset repeatable, while facility multipliers, seasonal and weekday patterns, occasional spikes, and random variation make usage more realistic.
+
+**Done:**
+- Updated `backend/scripts/generate_usage_data.py` to generate **36,500 daily records** covering January 1–December 31, 2025, across 5 facilities and 20 products.
+- Added `generate_records(seed=42)` using a local random-number generator, avoiding global random-state changes and ensuring reproducibility.
+- Generated `data/synthetic_usage_records.csv` with columns `facility_name`, `product_name`, `usage_date`, and `quantity_used`.
+- Updated `backend/scripts/load_usage_data.py` to validate facility/product mappings and load records in batches of 500 using an upsert on `(facility_id, product_id, usage_date)`, preventing duplicate records on reruns.
+- Added a unique facility-product-date constraint and a positive-quantity check to the `UsageRecord` model.
+- Verified the database contains 36,500 records, with 365 records for each of the 100 facility-product combinations, no duplicate combinations, and no non-positive quantities. Checked the date range and compared a sample of database records against the generated CSV.
+- Expanded `test_data_pipeline.py` to cover record count, reproducibility, different seeds, positive quantities, uniqueness, facility/product coverage, and the full date range.
+- Full backend test suite: **91 passed, 1 skipped, 1 warning**. The usage-data pipeline tests also pass.
+
+**Not done yet:** Final Git review and commit for this ticket.
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->

@@ -3,8 +3,19 @@
 import uuid
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey,
-    Index, Integer, Text, UniqueConstraint, Uuid, func, text,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -16,7 +27,8 @@ class Facility(Base):
     __table_args__ = {"schema": "public"}
 
     id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True,
+        Uuid(as_uuid=True),
+        primary_key=True,
         server_default=text("gen_random_uuid()"),
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -25,7 +37,9 @@ class Facility(Base):
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
     created_at: Mapped[object] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
 
 
@@ -40,7 +54,8 @@ class MedicalProduct(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True,
+        Uuid(as_uuid=True),
+        primary_key=True,
         server_default=text("gen_random_uuid()"),
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -53,71 +68,107 @@ class MedicalProduct(Base):
     )
     unit: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[object] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
 
 
 class Inventory(Base):
     __tablename__ = "inventory"
     __table_args__ = (
-        CheckConstraint("quantity_on_hand >= 0", name="inventory_quantity_non_negative"),
-        CheckConstraint("reorder_point >= 0", name="inventory_reorder_point_non_negative"),
-        UniqueConstraint("facility_id", "product_id", name="inventory_facility_product_unique"),
-        Index("inventory_facility_id_idx", "facility_id"),
-        Index("inventory_product_id_idx", "product_id"),
-        {"schema": "public"},
-    )
+    CheckConstraint(
+        "quantity_on_hand >= 0", name="inventory_quantity_non_negative"
+    ),
+    CheckConstraint(
+        "reorder_point >= 0", name="inventory_reorder_point_non_negative"
+    ),
+    UniqueConstraint(
+        "facility_id",
+        "product_id",
+        name="inventory_facility_product_unique",
+    ),
+    Index("inventory_facility_id_idx", "facility_id"),
+    Index("inventory_product_id_idx", "product_id"),
+    {"schema": "public"},
+)
 
     id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True,
+        Uuid(as_uuid=True),
+        primary_key=True,
         server_default=text("gen_random_uuid()"),
     )
     facility_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("public.facilities.id", ondelete="CASCADE"),
+        Uuid(as_uuid=True),
+        ForeignKey("public.facilities.id", ondelete="CASCADE"),
         nullable=False,
     )
     product_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("public.medical_products.id", ondelete="CASCADE"),
+        Uuid(as_uuid=True),
+        ForeignKey("public.medical_products.id", ondelete="CASCADE"),
         nullable=False,
     )
     quantity_on_hand: Mapped[int] = mapped_column(
-        Integer, nullable=False, server_default=text("0"),
+        Integer,
+        nullable=False,
+        server_default=text("0"),
     )
     reorder_point: Mapped[int] = mapped_column(
-        Integer, nullable=False, server_default=text("0"),
+        Integer,
+        nullable=False,
+        server_default=text("0"),
     )
     updated_at: Mapped[object] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
 
 
 class UsageRecord(Base):
     __tablename__ = "usage_records"
     __table_args__ = (
-        CheckConstraint("quantity_used > 0", name="usage_quantity_positive"),
+        CheckConstraint(
+            "quantity_used > 0",
+            name="usage_quantity_positive",
+        ),
+        UniqueConstraint(
+            "facility_id",
+            "product_id",
+            "usage_date",
+            name="usage_records_facility_product_date_unique",
+        ),
         Index(
             "usage_records_facility_product_date_idx",
-            "facility_id", "product_id", "usage_date",
+            "facility_id",
+            "product_id",
+            "usage_date",
         ),
         {"schema": "public"},
     )
 
+
     id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True,
+        Uuid(as_uuid=True),
+        primary_key=True,
         server_default=text("gen_random_uuid()"),
     )
     facility_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("public.facilities.id", ondelete="CASCADE"),
+        Uuid(as_uuid=True),
+        ForeignKey("public.facilities.id", ondelete="CASCADE"),
         nullable=False,
     )
     product_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("public.medical_products.id", ondelete="CASCADE"),
+        Uuid(as_uuid=True),
+        ForeignKey("public.medical_products.id", ondelete="CASCADE"),
         nullable=False,
     )
     usage_date: Mapped[object] = mapped_column(Date, nullable=False)
     quantity_used: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[object] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
 
 
@@ -133,21 +184,27 @@ class Shipment(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True,
+        Uuid(as_uuid=True),
+        primary_key=True,
         server_default=text("gen_random_uuid()"),
     )
     facility_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("public.facilities.id", ondelete="CASCADE"),
+        Uuid(as_uuid=True),
+        ForeignKey("public.facilities.id", ondelete="CASCADE"),
         nullable=False,
     )
     status: Mapped[str] = mapped_column(
-        Text, nullable=False, server_default=text("'planned'"),
+        Text,
+        nullable=False,
+        server_default=text("'planned'"),
     )
     planned_departure: Mapped[object | None] = mapped_column(DateTime(timezone=True))
     expected_arrival: Mapped[object | None] = mapped_column(DateTime(timezone=True))
     actual_arrival: Mapped[object | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[object] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
 
 
@@ -162,15 +219,18 @@ class ShipmentItem(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True,
+        Uuid(as_uuid=True),
+        primary_key=True,
         server_default=text("gen_random_uuid()"),
     )
     shipment_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("public.shipments.id", ondelete="CASCADE"),
+        Uuid(as_uuid=True),
+        ForeignKey("public.shipments.id", ondelete="CASCADE"),
         nullable=False,
     )
     product_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("public.medical_products.id", ondelete="CASCADE"),
+        Uuid(as_uuid=True),
+        ForeignKey("public.medical_products.id", ondelete="CASCADE"),
         nullable=False,
     )
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -200,7 +260,8 @@ class WeatherObservation(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True,
+        Uuid(as_uuid=True),
+        primary_key=True,
         server_default=text("gen_random_uuid()"),
     )
     location: Mapped[str] = mapped_column(Text, nullable=False)
@@ -228,11 +289,13 @@ class TransportCondition(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True,
+        Uuid(as_uuid=True),
+        primary_key=True,
         server_default=text("gen_random_uuid()"),
     )
     shipment_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("public.shipments.id", ondelete="CASCADE"),
+        Uuid(as_uuid=True),
+        ForeignKey("public.shipments.id", ondelete="CASCADE"),
         nullable=False,
     )
     transport_mode: Mapped[str] = mapped_column(Text, nullable=False)
@@ -240,18 +303,30 @@ class TransportCondition(Base):
     scheduled_departure: Mapped[object | None] = mapped_column(DateTime(timezone=True))
     scheduled_arrival: Mapped[object | None] = mapped_column(DateTime(timezone=True))
     available: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default=text("true"),
+        Boolean,
+        nullable=False,
+        server_default=text("true"),
     )
     delay_hours: Mapped[float] = mapped_column(
-        Float, nullable=False, server_default=text("0"),
+        Float,
+        nullable=False,
+        server_default=text("0"),
     )
     disruption_reason: Mapped[str | None] = mapped_column(Text)
     observed_at: Mapped[object] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
 
 
 __all__ = [
-    "Facility", "MedicalProduct", "Inventory", "UsageRecord",
-    "Shipment", "ShipmentItem", "WeatherObservation", "TransportCondition",
+    "Facility",
+    "MedicalProduct",
+    "Inventory",
+    "UsageRecord",
+    "Shipment",
+    "ShipmentItem",
+    "WeatherObservation",
+    "TransportCondition",
 ]
