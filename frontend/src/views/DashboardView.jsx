@@ -56,6 +56,10 @@ function DashboardView() {
     (item) => item.priority_score !== null,
   )
 
+  const topPriority = rankedSupplies.find(
+    (item) => item.priority_rank === 1,
+  )
+
   const formatNumber = (value) =>
     value == null ? '—' : Number(value).toFixed(1)
 
@@ -101,6 +105,20 @@ function DashboardView() {
           </p>
         ) : (
           <>
+            {topPriority && (
+              <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4">
+                <p className="text-sm font-medium text-amber-900">
+                  Ship first: {topPriority.product_name} to{' '}
+                  {topPriority.community}
+                </p>
+                <p className="mt-1 text-xs text-amber-700">
+                  {formatNumber(topPriority.days_remaining)} days of stock
+                  remaining, {formatNumber(topPriority.delivery_time_days)}-day
+                  delivery time.
+                </p>
+              </div>
+            )}
+
             <p className="mb-3 text-sm text-slate-500">
               Supplies are ranked by urgency. A higher priority score
               indicates greater urgency.
