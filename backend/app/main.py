@@ -13,9 +13,11 @@ endpoint, validates incoming data against the type hints you give it (using
 pydantic), and auto-generates interactive API docs for free at /docs.
 """
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.auth import get_current_admin
 from app.routers import (
+    auth,
     communities,
     supplies,
     inventory,
@@ -41,30 +43,46 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router, prefix="/auth", tags=["Auth"])
+
+# Every other router requires a valid admin token (see app/auth.py) - added
+# as a router-level dependency here rather than on each endpoint function,
+# so protecting a whole resource is a one-line change.
+admin_only = [Depends(get_current_admin)]
+
 app.include_router(
     communities.router,
     prefix="/communities",
     tags=["Communities"],
+    dependencies=admin_only,
 )
 
 app.include_router(
     supplies.router,
     prefix="/supplies",
     tags=["Supplies"],
+    dependencies=admin_only,
 )
 
-app.include_router(inventory.router, prefix="/inventory", tags=["Inventory"])
+app.include_router(
+    inventory.router,
+    prefix="/inventory",
+    tags=["Inventory"],
+    dependencies=admin_only,
+)
 
 app.include_router(
     transport_conditions.router,
     prefix="/transport-conditions",
     tags=["Transport Conditions"],
+    dependencies=admin_only,
 )
 
 app.include_router(
     priorities.router,
     prefix="/priorities",
     tags=["Priorities"],
+    dependencies=admin_only,
 )
 
 @app.get("/health")

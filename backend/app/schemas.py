@@ -139,3 +139,13 @@ class PriorityResponse(BaseModel):
     buffer_days: float | None
     priority_score: float | None
     priority_rank: int | None
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1)
+    password: str = Field(min_length=1)
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"

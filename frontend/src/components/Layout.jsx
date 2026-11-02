@@ -1,5 +1,6 @@
 
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { clearToken } from '../api/client'
 
 const linkClasses = ({ isActive }) =>
   `px-3 py-2 rounded-md text-sm font-medium ${
@@ -9,6 +10,13 @@ const linkClasses = ({ isActive }) =>
   }`
 
 function Layout() {
+  const navigate = useNavigate()
+
+  function handleLogout() {
+    clearToken()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
       <header className="border-b border-slate-200 bg-white">
@@ -28,9 +36,16 @@ function Layout() {
           </NavLink>
 
           <NavLink to="/risk" className={linkClasses}>
-  Risk View
-</NavLink>
+            Risk View
+          </NavLink>
 
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="ml-auto px-3 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-100"
+          >
+            Log out
+          </button>
         </nav>
       </header>
 
