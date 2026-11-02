@@ -59,6 +59,57 @@ describe('DashboardView', () => {
     expect(screen.getByText('3')).toBeInTheDocument()
   })
 
+  it('shows a "ship first" callout naming the rank-1 item', async () => {
+    fetchCommunities.mockResolvedValue([{ id: 1 }])
+    fetchSupplies.mockResolvedValue([{ id: 1 }])
+    fetchInventory.mockResolvedValue([{ id: 1 }])
+    fetchPriorities.mockResolvedValue([
+      {
+        facility_id: 1,
+        product_id: 1,
+        priority_rank: 1,
+        community: 'Churchill',
+        product_name: 'N95 Respirators',
+        criticality: 'vital',
+        quantity_on_hand: 10,
+        days_remaining: 2,
+        delivery_time_days: 7,
+        priority_score: 40,
+      },
+    ])
+
+    render(<DashboardView />)
+
+    expect(
+      await screen.findByText('Ship first: N95 Respirators to Churchill'),
+    ).toBeInTheDocument()
+  })
+
+  it('does not show the "ship first" callout when nothing has rank 1', async () => {
+    fetchCommunities.mockResolvedValue([{ id: 1 }])
+    fetchSupplies.mockResolvedValue([{ id: 1 }])
+    fetchInventory.mockResolvedValue([{ id: 1 }])
+    fetchPriorities.mockResolvedValue([
+      {
+        facility_id: 1,
+        product_id: 1,
+        priority_rank: null,
+        community: 'Churchill',
+        product_name: 'N95 Respirators',
+        criticality: 'vital',
+        quantity_on_hand: 10,
+        days_remaining: 2,
+        delivery_time_days: 7,
+        priority_score: 40,
+      },
+    ])
+
+    render(<DashboardView />)
+
+    expect(await screen.findByText('Prioritized Supplies')).toBeInTheDocument()
+    expect(screen.queryByText(/Ship first:/)).not.toBeInTheDocument()
+  })
+
   it('shows an error message when the API request fails', async () => {
     fetchCommunities.mockRejectedValue(new Error('Network error'))
     fetchSupplies.mockResolvedValue([])
