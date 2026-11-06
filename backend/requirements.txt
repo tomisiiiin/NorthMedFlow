@@ -22,3 +22,7 @@ python-dotenv==1.2.3
 SQLAlchemy>=2.0,<3.0
 psycopg[binary]>=3.2,<4.0
 
+# SCRUM-33: Machine learning and demand forecasting
+pandas==2.2.3
+scikit-learn==1.6.1
+xgboost==2.1.4
