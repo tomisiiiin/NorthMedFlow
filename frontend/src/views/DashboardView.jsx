@@ -1,17 +1,276 @@
-
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   fetchCommunities,
   fetchSupplies,
   fetchInventory,
   fetchPriorities,
 } from '../api/client'
+import CanadaMap from '../components/map/CanadaMap'
+import CoverageGauge from '../components/CoverageGauge'
+import PageHeader from '../components/PageHeader'
+import { StatusBar, StatusDot, StatusPill } from '../components/StatusBadge'
+import {
+  CRITICALITY_LABELS,
+  STATUS_META,
+  STATUS_ORDER,
+  buildCommunitySummaries,
+  countStatuses,
+  formatDays,
+  getBufferDays,
+  getItemStatus,
+} from '../lib/supplyStatus'
 
-function SummaryCard({ title, value }) {
+const TABLE_PREVIEW_ROWS = 15
+
+function describeBuffer(buffer) {
+  if (buffer == null) return null
+  if (buffer <= 0) return `${Math.abs(buffer).toFixed(1)} days short`
+  return `${buffer.toFixed(1)} days to spare`
+}
+
+function headline(summaries) {
+  const total = summaries.length
+  const critical = summaries.filter((c) => c.status === 'critical').length
+  const warning = summaries.filter((c) => c.status === 'warning').length
+  if (total === 0) return 'No communities are set up yet.'
+  if (critical > 0) {
+    return `${critical} of ${total} ${total === 1 ? 'community has' : 'communities have'} supplies that run out before the next delivery.`
+  }
+  if (warning > 0) {
+    return `No stockouts expected, but ${warning} ${warning === 1 ? 'community is' : 'communities are'} under a week of margin.`
+  }
+  return `All ${total} communities are covered until their next delivery.`
+}
+
+function StatusOverview({ summaries, itemCounts, totals }) {
+  const communityCounts = { critical: 0, warning: 0, stable: 0, unknown: 0 }
+  for (const c of summaries) communityCounts[c.status] += 1
+  const totalItems = STATUS_ORDER.reduce((sum, s) => sum + itemCounts[s], 0)
+
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5">
-      <p className="text-sm text-slate-500">{title}</p>
-      <p className="mt-2 text-2xl font-semibold">{value}</p>
+    <section
+      aria-label="Status overview"
+      className="rounded-lg border border-line bg-panel p-5 sm:p-6"
+    >
+      <p className="max-w-3xl text-xl font-medium leading-snug text-ink">
+        {headline(summaries)}
+      </p>
+
+      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div>
+          <p className="text-sm text-ink-soft">Communities by worst supply status</p>
+          <dl className="mt-2 grid grid-cols-4 gap-2">
+            {STATUS_ORDER.map((s) => (
+              <div
+                key={s}
+                className="border-l-4 pl-3"
+                style={{ borderColor: STATUS_META[s].color }}
+              >
+                <dt className="text-xs text-ink-soft">{STATUS_META[s].label}</dt>
+                <dd className="figures text-3xl font-semibold leading-tight">
+                  {communityCounts[s]}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div>
+          <p className="text-sm text-ink-soft">
+            Every supply line tracked ({totalItems} across {summaries.length}{' '}
+            {summaries.length === 1 ? 'community' : 'communities'})
+          </p>
+          <StatusBar counts={itemCounts} height={14} className="mt-3" />
+          <ul className="figures mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            {STATUS_ORDER.map((s) => (
+              <li key={s} className="flex items-center gap-1.5">
+                <StatusDot status={s} size={8} />
+                <span className="font-semibold">{itemCounts[s]}</span>
+                <span className="text-ink-soft">{STATUS_META[s].label.toLowerCase()}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-2 border-t border-line pt-4 text-sm">
+        {totals.map(({ label, value }) => (
+          <div key={label} className="flex items-baseline gap-2">
+            <dt className="text-ink-soft">{label}</dt>
+            <dd className="figures text-lg font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+function ShipFirstCallout({ item }) {
+  const buffer = getBufferDays(item)
+  const status = getItemStatus(item)
+  return (
+    <section
+      aria-label="Ship first"
+      className="flex flex-wrap items-center gap-x-10 gap-y-3 rounded-lg border-l-4 bg-panel px-5 py-4 shadow-sm"
+      style={{ borderColor: STATUS_META[status].color }}
+    >
+      <div className="min-w-0">
+        <p className="text-sm font-medium" style={{ color: STATUS_META[status].color }}>
+          Ship first
+        </p>
+        <p className="text-xl font-semibold leading-tight">
+          {item.product_name} to {item.community}
+        </p>
+      </div>
+      <dl className="figures flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        <div>
+          <dt className="font-sans text-ink-soft">Stock left</dt>
+          <dd className="text-lg font-semibold">{formatDays(item.days_remaining)} days</dd>
+        </div>
+        <div>
+          <dt className="font-sans text-ink-soft">Delivery takes</dt>
+          <dd className="text-lg font-semibold">{formatDays(item.delivery_time_days)} days</dd>
+        </div>
+        {buffer != null && (
+          <div>
+            <dt className="font-sans text-ink-soft">Margin</dt>
+            <dd className="text-lg font-semibold" style={{ color: STATUS_META[status].color }}>
+              {describeBuffer(buffer)}
+            </dd>
+          </div>
+        )}
+      </dl>
+    </section>
+  )
+}
+
+function CommunityRoster({ summaries, selectedId, onSelect }) {
+  return (
+    <section
+      aria-label="Communities"
+      className="flex h-full flex-col overflow-hidden rounded-lg border border-line bg-panel"
+    >
+      <div className="border-b border-line px-4 py-3">
+        <h2 className="font-semibold">Communities</h2>
+        <p className="text-xs text-ink-soft">Most urgent first. Select one to filter the table.</p>
+      </div>
+      <ul className="flex-1 divide-y divide-line overflow-y-auto">
+        {summaries.map((c) => {
+          const isSelected = c.id === selectedId
+          const buffer = c.mostUrgent ? getBufferDays(c.mostUrgent) : null
+          return (
+            <li key={c.id}>
+              <button
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onSelect(isSelected ? null : c.id)}
+                className={`w-full border-l-4 px-4 py-3 text-left transition-colors ${
+                  isSelected ? 'bg-paper' : 'hover:bg-paper/60'
+                }`}
+                style={{
+                  borderColor: isSelected ? 'var(--color-ink)' : STATUS_META[c.status].color,
+                }}
+              >
+                <span className="flex items-start justify-between gap-2">
+                  <span className="min-w-0">
+                    <span className="block font-semibold leading-tight">{c.name}</span>
+                    <span className="block truncate text-xs text-ink-soft">
+                      {c.province ?? c.facilityName ?? 'Location not set'}
+                    </span>
+                  </span>
+                  <StatusPill status={c.status} />
+                </span>
+                <StatusBar counts={c.counts} height={6} className="mt-2.5" />
+                {c.mostUrgent ? (
+                  <span className="mt-1.5 block text-xs text-ink-soft">
+                    Most urgent:{' '}
+                    <span className="font-medium text-ink">{c.mostUrgent.product_name}</span>
+                    {buffer != null && `, ${describeBuffer(buffer)}`}
+                  </span>
+                ) : (
+                  <span className="mt-1.5 block text-xs text-ink-soft">No scored supplies yet</span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+function FilterChip({ active, onClick, children }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors ${
+        active
+          ? 'border-ink bg-ink text-white'
+          : 'border-line bg-panel text-ink-soft hover:border-ink-faint hover:text-ink'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function PriorityTable({ rows, scaleMax }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-line bg-panel">
+      <table className="w-full text-left text-sm">
+        <thead className="border-b border-line text-xs text-ink-soft">
+          <tr>
+            <th className="px-3 py-2.5 font-medium">Rank</th>
+            <th className="px-3 py-2.5 font-medium">Status</th>
+            <th className="px-3 py-2.5 font-medium">Community</th>
+            <th className="px-3 py-2.5 font-medium">Product</th>
+            <th className="px-3 py-2.5 text-right font-medium">Stock</th>
+            <th className="px-3 py-2.5 text-right font-medium">Days remaining</th>
+            <th className="px-3 py-2.5 text-right font-medium">Delivery days</th>
+            <th className="px-3 py-2.5 font-medium">Stock vs delivery</th>
+            <th className="px-3 py-2.5 text-right font-medium">Priority score</th>
+          </tr>
+        </thead>
+        <tbody className="figures">
+          {rows.map((item) => {
+            const status = getItemStatus(item)
+            return (
+              <tr
+                key={`${item.facility_id}-${item.product_id}`}
+                className="border-t border-line/70 hover:bg-paper/60"
+              >
+                <td className="px-3 py-2.5 text-ink-soft">{item.priority_rank ?? '—'}</td>
+                <td className="px-3 py-2.5 font-sans">
+                  <StatusPill status={status} />
+                </td>
+                <td className="px-3 py-2.5 font-sans">{item.community}</td>
+                <td className="px-3 py-2.5 font-sans">
+                  <div className="font-medium">{item.product_name}</div>
+                  <div className="text-xs text-ink-soft">
+                    {CRITICALITY_LABELS[item.criticality] ?? item.criticality}
+                  </div>
+                </td>
+                <td className="px-3 py-2.5 text-right">{item.quantity_on_hand}</td>
+                <td className="px-3 py-2.5 text-right">{formatDays(item.days_remaining)}</td>
+                <td className="px-3 py-2.5 text-right">{formatDays(item.delivery_time_days)}</td>
+                <td className="px-3 py-2.5">
+                  <CoverageGauge
+                    daysRemaining={item.days_remaining}
+                    deliveryDays={item.delivery_time_days}
+                    status={status}
+                    scaleMax={scaleMax}
+                  />
+                </td>
+                <td className="px-3 py-2.5 text-right font-semibold">
+                  {formatDays(item.priority_score)}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -24,10 +283,16 @@ function DashboardView() {
     priorities: [],
   })
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState(null)
+  const [updatedAt, setUpdatedAt] = useState(null)
 
-  useEffect(() => {
-    Promise.all([
+  const [selectedId, setSelectedId] = useState(null)
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [showAll, setShowAll] = useState(false)
+
+  const load = useCallback(() => {
+    return Promise.all([
       fetchCommunities(),
       fetchSupplies(),
       fetchInventory(),
@@ -35,127 +300,207 @@ function DashboardView() {
     ])
       .then(([communities, supplies, inventory, priorities]) => {
         setData({ communities, supplies, inventory, priorities })
+        setUpdatedAt(new Date())
+        setError(null)
       })
       .catch((err) => setError(err.message))
-      .finally(() => setLoading(false))
   }, [])
 
+  useEffect(() => {
+    load().finally(() => setLoading(false))
+  }, [load])
+
+  const refresh = () => {
+    setRefreshing(true)
+    load().finally(() => setRefreshing(false))
+  }
+
+  const summaries = useMemo(
+    () => buildCommunitySummaries(data.communities, data.priorities),
+    [data.communities, data.priorities],
+  )
+
   if (loading) {
-    return <p className="text-slate-500">Loading dashboard...</p>
+    return <p className="text-ink-soft">Loading dashboard...</p>
   }
 
   if (error) {
     return (
-      <p className="text-red-600">
-        Failed to load dashboard: {error}
-      </p>
+      <div className="rounded-lg border-l-4 border-critical bg-critical-tint p-4">
+        <p className="font-medium text-critical">Failed to load dashboard: {error}</p>
+        <p className="mt-1 text-sm text-ink-soft">
+          Check that the backend is running on port 8000, then try again.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setLoading(true)
+            load().finally(() => setLoading(false))
+          }}
+          className="mt-3 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white"
+        >
+          Try again
+        </button>
+      </div>
     )
   }
 
   const rankedSupplies = data.priorities.filter(
-    (item) => item.priority_score !== null,
+    (item) => item.priority_score !== null && item.priority_score !== undefined,
   )
+  const unrankedCount = data.priorities.length - rankedSupplies.length
+  const topPriority = rankedSupplies.find((item) => item.priority_rank === 1)
 
-  const formatNumber = (value) =>
-    value == null ? '—' : Number(value).toFixed(1)
+  const selected = summaries.find((c) => c.id === selectedId) ?? null
+  const scopedSupplies = selected
+    ? rankedSupplies.filter((item) => String(item.facility_id) === selected.id)
+    : rankedSupplies
+  const scopedCounts = countStatuses(scopedSupplies)
+  const filteredSupplies =
+    statusFilter === 'all'
+      ? scopedSupplies
+      : scopedSupplies.filter((item) => getItemStatus(item) === statusFilter)
+  const visibleSupplies = showAll
+    ? filteredSupplies
+    : filteredSupplies.slice(0, TABLE_PREVIEW_ROWS)
+
+  // One shared scale so the gauges compare down the table. Capped so one
+  // well-stocked line doesn't squash every other bar to a sliver.
+  const longestDelivery = Math.max(0, ...rankedSupplies.map((i) => i.delivery_time_days ?? 0))
+  const gaugeMax = Math.min(60, Math.max(14, longestDelivery * 2))
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-800">
-          Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Overview of medical supplies across northern communities.
-        </p>
+    <div className="space-y-6">
+      <PageHeader
+        title="Dashboard"
+        description="Supply status across the northern communities we serve, ranked by what needs to ship first."
+      >
+        {updatedAt && (
+          <span className="text-sm text-ink-soft">
+            Updated {updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={refreshing}
+          className="rounded-md border border-line bg-panel px-3 py-1.5 text-sm font-medium hover:border-ink-faint disabled:opacity-60"
+        >
+          {refreshing ? 'Refreshing…' : 'Refresh'}
+        </button>
+      </PageHeader>
+
+      <StatusOverview
+        summaries={summaries}
+        itemCounts={countStatuses(data.priorities)}
+        totals={[
+          { label: 'Communities', value: data.communities.length },
+          { label: 'Medical supplies', value: data.supplies.length },
+          { label: 'Inventory records', value: data.inventory.length },
+        ]}
+      />
+
+      {topPriority && <ShipFirstCallout item={topPriority} />}
+
+      <div className="grid gap-4 lg:grid-cols-12">
+        <section
+          aria-label="Community map"
+          className="overflow-hidden rounded-lg border border-line bg-panel lg:col-span-8"
+        >
+          <CanadaMap
+            communities={summaries}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+          />
+        </section>
+        <div className="lg:relative lg:col-span-4">
+          <div className="lg:absolute lg:inset-0">
+            <CommunityRoster
+              summaries={summaries}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+            />
+          </div>
+        </div>
       </div>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <SummaryCard
-          title="Communities"
-          value={data.communities.length}
-        />
-        <SummaryCard
-          title="Medical Supplies"
-          value={data.supplies.length}
-        />
-        <SummaryCard
-          title="Inventory Records"
-          value={data.inventory.length}
-        />
-      </section>
-
       <section>
-        <h2 className="mb-4 text-xl font-semibold">
-          Prioritized Supplies
-        </h2>
+        <div className="mb-3">
+          <h2 className="text-xl font-semibold">Prioritized Supplies</h2>
+          <p className="text-sm text-ink-soft">
+            A higher score means it should ship sooner. The bar shows days of stock left; the dark
+            tick shows how long delivery takes.
+          </p>
+        </div>
 
         {data.priorities.length === 0 ? (
-          <p className="rounded-lg border border-slate-200 bg-white p-5 text-slate-500">
+          <p className="rounded-lg border border-line bg-panel p-5 text-ink-soft">
             No inventory records are available yet.
           </p>
         ) : rankedSupplies.length === 0 ? (
-          <p className="rounded-lg border border-slate-200 bg-white p-5 text-slate-500">
-            Priority rankings are not available yet. More usage and
-            delivery history is needed.
+          <p className="rounded-lg border border-line bg-panel p-5 text-ink-soft">
+            Priority rankings are not available yet. More usage and delivery history is needed.
           </p>
         ) : (
           <>
-            <p className="mb-3 text-sm text-slate-500">
-              Supplies are ranked by urgency. A higher priority score
-              indicates greater urgency.
-            </p>
-
-            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-slate-500">
-                  <tr>
-                    <th className="p-3">Rank</th>
-                    <th className="p-3">Community</th>
-                    <th className="p-3">Product</th>
-                    <th className="p-3">Stock</th>
-                    <th className="p-3">Days Remaining</th>
-                    <th className="p-3">Delivery Days</th>
-                    <th className="p-3">Priority Score</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rankedSupplies.map((item) => (
-                    <tr
-                      key={`${item.facility_id}-${item.product_id}`}
-                      className="border-t border-slate-100"
-                    >
-                      <td className="p-3">{item.priority_rank}</td>
-                      <td className="p-3">{item.community}</td>
-                      <td className="p-3">
-                        <div className="font-medium">{item.product_name}</div>
-                        <div className="text-xs text-slate-500">
-                          {item.criticality}
-                        </div>
-                      </td>
-                      <td className="p-3">{item.quantity_on_hand}</td>
-                      <td className="p-3">
-                        {formatNumber(item.days_remaining)}
-                      </td>
-                      <td className="p-3">
-                        {formatNumber(item.delivery_time_days)}
-                      </td>
-                      <td className="p-3 font-semibold">
-                        {formatNumber(item.priority_score)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              {selected && (
+                <FilterChip active onClick={() => setSelectedId(null)}>
+                  {selected.name}
+                  <span aria-hidden="true">✕</span>
+                  <span className="sr-only">Clear community filter</span>
+                </FilterChip>
+              )}
+              <FilterChip active={statusFilter === 'all'} onClick={() => setStatusFilter('all')}>
+                All <span className="figures opacity-70">{scopedSupplies.length}</span>
+              </FilterChip>
+              {['critical', 'warning', 'stable'].map((s) => (
+                <FilterChip
+                  key={s}
+                  active={statusFilter === s}
+                  onClick={() => setStatusFilter(statusFilter === s ? 'all' : s)}
+                >
+                  <StatusDot status={s} size={8} />
+                  {STATUS_META[s].label}
+                  <span className="figures opacity-70">{scopedCounts[s]}</span>
+                </FilterChip>
+              ))}
             </div>
 
-            {rankedSupplies.length < data.priorities.length && (
-              <p className="mt-3 text-sm text-slate-500">
-                {data.priorities.length - rankedSupplies.length} records
-                could not be ranked because usage or delivery history
-                is missing.
+            {filteredSupplies.length === 0 ? (
+              <p className="rounded-lg border border-line bg-panel p-5 text-ink-soft">
+                Nothing matches these filters.{' '}
+                <button
+                  type="button"
+                  className="font-medium text-ink underline"
+                  onClick={() => {
+                    setStatusFilter('all')
+                    setSelectedId(null)
+                  }}
+                >
+                  Clear filters
+                </button>
               </p>
+            ) : (
+              <PriorityTable rows={visibleSupplies} scaleMax={gaugeMax} />
             )}
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-soft">
+              <span>
+                Showing {visibleSupplies.length} of {filteredSupplies.length}.
+                {unrankedCount > 0 &&
+                  ` ${unrankedCount} records could not be ranked because usage or delivery history is missing.`}
+              </span>
+              {filteredSupplies.length > TABLE_PREVIEW_ROWS && (
+                <button
+                  type="button"
+                  onClick={() => setShowAll((v) => !v)}
+                  className="font-medium text-ink underline"
+                >
+                  {showAll ? `Show top ${TABLE_PREVIEW_ROWS}` : `Show all ${filteredSupplies.length}`}
+                </button>
+              )}
+            </div>
           </>
         )}
       </section>

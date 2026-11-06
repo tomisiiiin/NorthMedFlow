@@ -1,1 +1,71 @@
 @import "tailwindcss";
+
+/*
+  NorthMedFlow design tokens.
+  Cold, chart-like base (ice paper + fjord navy ink) so the four status
+  colours are the only saturated things on screen - they carry the meaning.
+  Tailwind v4 turns each --color-* into utilities: bg-ink, text-critical,
+  border-line, etc.
+*/
+@theme {
+  --font-sans: "Barlow", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-condensed: "Barlow Semi Condensed", "Barlow", "Arial Narrow", sans-serif;
+
+  --color-ink: #14283a;
+  --color-ink-soft: #4a5d6c;
+  --color-ink-faint: #7f909c;
+  --color-paper: #f2f5f6;
+  --color-panel: #ffffff;
+  --color-line: #dbe3e7;
+  --color-water: #cddde6;
+  --color-land: #e8ecee;
+  --color-land-focus: #fdfdfc;
+
+  --color-critical: #c2362b;
+  --color-critical-tint: #f8e3e0;
+  --color-warning: #c98208;
+  --color-warning-tint: #fbefd7;
+  --color-stable: #2f7d63;
+  --color-stable-tint: #dff0e8;
+  --color-unknown: #8a99a3;
+  --color-unknown-tint: #e9eef0;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background: var(--color-paper);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Numbers that line up in columns. */
+.figures {
+  font-family: var(--font-condensed);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one ambient motion on the dashboard: critical communities pulse. */
+@keyframes nmf-pulse {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+
+.map-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nmf-pulse 2.2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-pulse {
+    animation: none;
+    opacity: 0.25;
+  }
+}
