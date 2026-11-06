@@ -103,3 +103,88 @@ backend/
   README.md
   .venv/          (local environment, not committed)
 ```
+
+## Demand Forecasting Baselines (SCRUM-34)
+
+### Overview
+
+Implemented and compared three demand forecasting approaches using the synthetic historical usage dataset:
+
+- Moving Average (7-day window)
+- Linear Regression
+- XGBoost
+
+The evaluation covers 100 facility-product time series, with 365 daily records per series.
+
+### Methodology
+
+- Data was sorted chronologically for each facility-product combination.
+- First 80% (292 days) was used for training.
+- Final 20% (73 days) was reserved for testing.
+- Linear Regression and XGBoost used the following features:
+  - Day of week
+  - Day of year
+  - Month
+  - Previous day's usage (lag 1)
+  - Usage from seven days earlier (lag 7)
+  - Previous seven-day rolling average
+- The rolling average uses only previous observations.
+- Evaluation used rolling one-day-ahead predictions. Actual demand from a completed test day could be used to forecast the following day.
+- Performance was measured using Mean Absolute Error (MAE) and Root Mean Squared Error (RMSE).
+
+### Results
+
+Average metrics across the 100 facility-product series:
+
+| Model | MAE | RMSE |
+|---|---:|---:|
+| Moving Average | 1.2457 | 1.9328 |
+| Linear Regression | 1.3187 | 2.0853 |
+| XGBoost | 1.3437 | 2.0890 |
+
+The Moving Average baseline achieved the lowest MAE and RMSE.
+
+### Evaluation Output
+
+Results are saved to:
+
+`data/forecasting_results.csv`
+
+The output contains 300 rows:
+- 100 facility-product combinations
+- 3 model results per combination
+- 73 test observations per combination
+
+### Limitations
+
+- The dataset is synthetic and does not represent actual healthcare demand.
+- Only one year of historical data is available.
+- Each individual model is trained on approximately 292 observations, limiting the amount of training data.
+- The final 73-day test period represents only part of the annual seasonal cycle.
+- Results may differ when real-world demand, stockouts, supply disruptions, and unusual events are considered.
+- XGBoost has not demonstrated an improvement over the simpler baseline.
+
+### Recommended Next Steps
+
+1. Obtain additional historical usage data covering multiple years.
+2. Compare the models against seasonal baselines.
+3. Tune model parameters using chronological validation.
+4. Evaluate forecasts using real operational data when available.
+5. Consider incorporating weather, inventory, and transportation factors.
+
+### Automated Tests
+
+Seven forecasting tests cover:
+- Moving Average predictions
+- Insufficient historical data
+- Chronological train/test splitting
+- MAE and RMSE calculations
+- Leakage-safe feature generation
+- Linear Regression training
+- XGBoost training
+
+Test command:
+
+`python -m pytest app/tests/test_forecasting.py -v`
+
+Result: **7 passed**.
