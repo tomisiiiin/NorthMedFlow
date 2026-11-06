@@ -5,7 +5,6 @@ from pathlib import Path
 from dotenv import load_dotenv
 from supabase import create_client
 
-
 # =========================================================
 # CONFIGURATION
 # =========================================================
@@ -16,17 +15,11 @@ SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
 if not SUPABASE_URL or not SUPABASE_KEY:
-    raise RuntimeError(
-        "SUPABASE_URL and SUPABASE_KEY must be set in the .env file."
-    )
+    raise RuntimeError("SUPABASE_URL and SUPABASE_KEY must be set in the .env file.")
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-CSV_FILE = (
-    Path(__file__).resolve().parents[2]
-    / "data"
-    / "synthetic_usage_records.csv"
-)
+CSV_FILE = Path(__file__).resolve().parents[2] / "data" / "synthetic_usage_records.csv"
 
 BATCH_SIZE = 500
 
@@ -35,36 +28,21 @@ BATCH_SIZE = 500
 # LOAD FACILITY AND PRODUCT IDs
 # =========================================================
 
+
 def load_id_mappings():
     print("Loading facility IDs...")
 
-    facilities_response = (
-        supabase
-        .table("facilities")
-        .select("id, community")
-        .execute()
-    )
+    facilities_response = supabase.table("facilities").select("id, community").execute()
 
-    facility_map = {
-        row["community"]: row["id"]
-        for row in facilities_response.data
-    }
+    facility_map = {row["community"]: row["id"] for row in facilities_response.data}
 
     print(f"Found {len(facility_map)} facilities.")
 
     print("Loading product IDs...")
 
-    products_response = (
-        supabase
-        .table("medical_products")
-        .select("id, name")
-        .execute()
-    )
+    products_response = supabase.table("medical_products").select("id, name").execute()
 
-    product_map = {
-        row["name"]: row["id"]
-        for row in products_response.data
-    }
+    product_map = {row["name"]: row["id"] for row in products_response.data}
 
     print(f"Found {len(product_map)} products.")
 
@@ -75,14 +53,13 @@ def load_id_mappings():
 # LOAD CSV
 # =========================================================
 
+
 def load_usage_records(facility_map, product_map):
     if not CSV_FILE.exists():
-        raise FileNotFoundError(
-            f"CSV file not found: {CSV_FILE}"
-        )
+        raise FileNotFoundError(f"CSV file not found: {CSV_FILE}")
 
     batch = []
-    total_inserted = 0
+    total_processed = 0
 
     with CSV_FILE.open(
         "r",
@@ -98,14 +75,10 @@ def load_usage_records(facility_map, product_map):
             product_name = row["product_name"]
 
             if facility_name not in facility_map:
-                raise ValueError(
-                    f"Unknown facility: {facility_name}"
-                )
+                raise ValueError(f"Unknown facility: {facility_name}")
 
             if product_name not in product_map:
-                raise ValueError(
-                    f"Unknown product: {product_name}"
-                )
+                raise ValueError(f"Unknown product: {product_name}")
 
             batch.append(
                 {
@@ -117,48 +90,48 @@ def load_usage_records(facility_map, product_map):
             )
 
             if len(batch) >= BATCH_SIZE:
-                supabase.table("usage_records").insert(batch).execute()
+                supabase.table("usage_records").upsert(
+                    batch,
+                    on_conflict="facility_id,product_id,usage_date",
+                ).execute()
 
-                total_inserted += len(batch)
+                total_processed += len(batch)
 
-                print(
-                    f"Inserted {total_inserted:,} records..."
-                )
+                print(f"Processed {total_processed:,} records...")
 
                 batch = []
 
     # Insert any remaining records.
     if batch:
-        supabase.table("usage_records").insert(batch).execute()
+        supabase.table("usage_records").upsert(
+            batch,
+            on_conflict="facility_id,product_id,usage_date",
+        ).execute()
 
-        total_inserted += len(batch)
+        total_processed += len(batch)
 
-        print(
-            f"Inserted {total_inserted:,} records..."
-        )
+        print(f"Processed {total_processed:,} records...")
 
-    return total_inserted
+    return total_processed
 
 
 # =========================================================
 # MAIN
 # =========================================================
 
+
 def main():
     print("Starting NorthMedFlow usage data loading...")
 
     facility_map, product_map = load_id_mappings()
 
-    total_inserted = load_usage_records(
+    total_processed = load_usage_records(
         facility_map,
         product_map,
     )
 
     print()
-    print(
-        f"Finished successfully. "
-        f"Inserted {total_inserted:,} usage records."
-    )
+    print(f"Finished successfully. Processed {total_processed:,} usage records.")
 
 
 if __name__ == "__main__":

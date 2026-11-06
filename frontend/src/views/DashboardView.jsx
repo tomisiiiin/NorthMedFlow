@@ -366,7 +366,10 @@ function DashboardView() {
 
   // One shared scale so the gauges compare down the table. Capped so one
   // well-stocked line doesn't squash every other bar to a sliver.
-  const longestDelivery = Math.max(0, ...rankedSupplies.map((i) => i.delivery_time_days ?? 0))
+  const longestDelivery = Math.max(
+    0,
+    ...rankedSupplies.map((i) => i.delivery_time_days ?? 0),
+  )
   const gaugeMax = Math.min(60, Math.max(14, longestDelivery * 2))
 
   return (
@@ -465,6 +468,7 @@ function DashboardView() {
                   <span className="figures opacity-70">{scopedCounts[s]}</span>
                 </FilterChip>
               ))}
+            </div>
             </div>
 
             {filteredSupplies.length === 0 ? (

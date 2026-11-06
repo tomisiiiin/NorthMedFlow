@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from 'react-router-dom'
+
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { clearToken } from '../api/client'
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -14,7 +16,6 @@ const linkClasses = ({ isActive }) =>
       : 'text-[#a9bccb] hover:text-white'
   }`
 
-// A north arrow over a supply route: the product in one mark.
 function BrandMark() {
   return (
     <svg viewBox="0 0 28 28" className="h-7 w-7" aria-hidden="true">
@@ -32,6 +33,13 @@ function BrandMark() {
 }
 
 function Layout() {
+  const navigate = useNavigate()
+
+  function handleLogout() {
+    clearToken()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <div className="min-h-screen bg-paper text-ink">
       <header className="bg-ink">
@@ -50,6 +58,14 @@ function Layout() {
               </NavLink>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="ml-auto px-3 py-2 rounded-md text-sm font-medium text-[#a9bccb] hover:bg-white/10 hover:text-white"
+          >
+            Log out
+          </button>
         </nav>
       </header>
 

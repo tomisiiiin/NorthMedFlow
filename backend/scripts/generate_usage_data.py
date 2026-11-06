@@ -1,5 +1,7 @@
+
 from datetime import date, timedelta
 import csv
+import math
 import random
 from pathlib import Path
 
@@ -13,12 +15,17 @@ RANDOM_SEED = 42
 START_DATE = date(2025, 1, 1)
 END_DATE = date(2025, 12, 31)
 
-OUTPUT_FILE = Path(__file__).resolve().parents[2] / "data" / "synthetic_usage_records.csv"
+OUTPUT_FILE = (
+    Path(__file__).resolve().parents[2]
+    / "data"
+    / "synthetic_usage_records.csv"
+)
 
 
 # =========================================================
 # SYNTHETIC FACILITIES
 # =========================================================
+
 # These are real communities, but the facility data and
 # demand patterns are completely synthetic.
 
@@ -34,6 +41,7 @@ FACILITIES = {
 # =========================================================
 # SYNTHETIC PRODUCTS
 # =========================================================
+
 # Baseline = approximate synthetic daily usage before
 # facility, seasonal, event, and random adjustments.
 
@@ -62,18 +70,12 @@ PRODUCTS = {
 
 
 # =========================================================
-# RANDOM GENERATOR
-# =========================================================
-
-random.seed(RANDOM_SEED)
-
-
-# =========================================================
 # HELPER FUNCTIONS
 # =========================================================
 
 def date_range(start_date: date, end_date: date):
     """Generate every date between start_date and end_date."""
+
     current = start_date
 
     while current <= end_date:
@@ -91,11 +93,8 @@ def seasonal_factor(current_date: date) -> float:
 
     day_of_year = current_date.timetuple().tm_yday
 
-    # Smooth yearly cycle.
     return 1.0 + 0.15 * (
-        1 + __import__("math").cos(
-            2 * __import__("math").pi * day_of_year / 365
-        )
+        1 + math.cos(2 * math.pi * day_of_year / 365)
     ) / 2
 
 
@@ -111,7 +110,7 @@ def weekday_factor(current_date: date) -> float:
     return 1.00
 
 
-def event_factor() -> float:
+def event_factor(rng: random.Random) -> float:
     """
     Occasionally create a synthetic demand spike.
 
@@ -119,10 +118,10 @@ def event_factor() -> float:
     receive an elevated demand event.
     """
 
-    probability = random.random()
+    probability = rng.random()
 
     if probability < 0.02:
-        return random.uniform(1.5, 2.5)
+        return rng.uniform(1.5, 2.5)
 
     return 1.0
 
@@ -131,14 +130,13 @@ def generate_usage(
     facility_multiplier: float,
     product_baseline: int,
     current_date: date,
+    rng: random.Random,
 ) -> int:
-    """
-    Generate one synthetic daily usage value.
-    """
+    """Generate one synthetic daily usage value."""
 
     seasonal = seasonal_factor(current_date)
     weekday = weekday_factor(current_date)
-    event = event_factor()
+    event = event_factor(rng)
 
     expected_usage = (
         product_baseline
@@ -149,7 +147,7 @@ def generate_usage(
     )
 
     # Add approximately 10% random noise.
-    noise = random.gauss(1.0, 0.10)
+    noise = rng.gauss(1.0, 0.10)
 
     usage = expected_usage * noise
 
@@ -161,7 +159,14 @@ def generate_usage(
 # GENERATE DATA
 # =========================================================
 
-def main():
+def generate_records(seed: int = RANDOM_SEED):
+    """
+    Generate reproducible synthetic usage records.
+
+    Using the same seed produces the same dataset.
+    """
+
+    rng = random.Random(seed)
     rows = []
 
     for facility_name, facility_multiplier in FACILITIES.items():
@@ -174,6 +179,7 @@ def main():
                     facility_multiplier,
                     product_baseline,
                     current_date,
+                    rng,
                 )
 
                 rows.append(
@@ -184,6 +190,16 @@ def main():
                         "quantity_used": quantity_used,
                     }
                 )
+
+    return rows
+
+
+# =========================================================
+# MAIN
+# =========================================================
+
+def main():
+    rows = generate_records()
 
     # Create the output directory if it does not exist.
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
