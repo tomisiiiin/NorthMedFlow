@@ -22,3 +22,11 @@ python-dotenv==1.2.3
 SQLAlchemy>=2.0,<3.0
 psycopg[binary]>=3.2,<4.0
 
+# Admin authentication (single shared admin login, not a full user system):
+# bcrypt hashes the admin password, PyJWT issues/verifies the session token.
+# bcrypt used directly instead of via passlib - passlib 1.7.4's bcrypt
+# backend breaks on bcrypt>=4.1 (it reads a bcrypt.__about__.__version__
+# attribute that newer bcrypt no longer has).
+bcrypt==4.2.1
+PyJWT[crypto]==2.15.0
+

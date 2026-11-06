@@ -8,6 +8,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.auth import get_current_admin
 from app.database import get_db
 from app.main import app
 from app.models import Base
@@ -68,6 +69,13 @@ def db_session(testing_session_local):
 
 @pytest.fixture
 def client(testing_session_local):
+    """
+    A TestClient with the database AND admin-auth dependencies overridden.
+    Every router except /auth now requires a valid admin token (app/auth.py)
+    - this fixture bypasses that for the existing CRUD/priorities tests,
+    which are about business logic, not auth. Auth itself is tested
+    directly in test_auth.py, including with the real dependency restored.
+    """
     def override_get_db():
         db = testing_session_local()
         try:
@@ -76,9 +84,11 @@ def client(testing_session_local):
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_admin] = lambda: "test-admin"
 
     try:
         with TestClient(app) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_current_admin, None)

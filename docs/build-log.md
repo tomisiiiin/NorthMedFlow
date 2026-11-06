@@ -401,5 +401,72 @@ draft (due Oct 23).
 
 **Not done yet:** Final Git review and commit for this ticket.
 
+---
+
+## 2026-10-31 to 11-02 - Week 5 wrap: Dashboard, ship-first callout, e2e test docs
+
+**Who:** Tomisin (SCRUM-29, SCRUM-30), Aditi (SCRUM-28)
+
+**Done:**
+- SCRUM-28 (Aditi): `/priorities/` endpoint joining inventory/product/facility/usage/delivery
+  history into `scoring.py`, a Dashboard view rendering the ranked table, and a placeholder
+  Risk View. Component tests for both.
+- SCRUM-29: added a "Ship first: {product} to {community}" callout above the ranked table,
+  driven by whichever row the backend already marks `priority_rank === 1` - the ranking itself
+  was already correct, this just makes the top recommendation read as a sentence instead of
+  requiring the viewer to notice it's row one of a table.
+- SCRUM-30: wrote `docs/e2e-testing.md` - a documented procedure (pull `/priorities/` directly,
+  check all three criticality tiers, recompute the formula by hand, confirm the Dashboard
+  renders those fields with no transformation) plus a test log with 9 runs across 5 communities
+  and all three criticality tiers, hand-verified to full floating-point precision against
+  `scoring.py`'s actual formula.
+- All three PRs (#15, #16; #14 for SCRUM-28) merged into `main`. 92 backend + 15 frontend tests
+  passing on `main` after merge.
+
+**Not done yet (carries to next session):** ML environment setup and demand forecasting
+baselines (Week 6 scrum-plan tasks, not yet started by anyone); Progress Report 2 draft (due
+Nov 13).
+
+---
+
+## 2026-11-02 - Admin authentication (supervisor-requested, not in original scrum plan)
+
+**Who:** Tomisin (solo session)
+
+**Why this exists:** Not on the original 12-week plan - Thumeera asked for it directly in the
+Week 5 supervisor meeting, specifically so the dashboard isn't reachable by anyone with the
+link. Scoped deliberately small: a single shared admin credential, not a per-user account
+system, since the actual need is "keep randoms out," not multi-tenant access control. Skipped a
+password-strength meter (nothing to grade - it's a fixed pre-chosen credential, not a
+create-account flow) and two-factor auth (disproportionate for an internal demo gate, not a
+production system with real patient data) - both discussed and deliberately cut from scope
+rather than overlooked.
+
+**Done:**
+- `backend/app/auth.py`: bcrypt password check against `ADMIN_USERNAME`/`ADMIN_PASSWORD_HASH`
+  in `.env` (used directly, not via `passlib` - its bcrypt backend breaks on `bcrypt>=4.1`), JWT
+  issuing/verification (`PyJWT`), and a `get_current_admin` dependency that 401s on a
+  missing/invalid/expired token.
+- `POST /auth/login` endpoint; every other router protected via a router-level dependency in
+  `main.py` (one line per router, not per endpoint function).
+- `backend/scripts/generate_admin_credentials.py`: prompts for a password locally and prints
+  the bcrypt hash + a random JWT secret to paste into `.env` - deliberately not something I
+  generate myself, so I never see the real admin password. `.env.example` added (first one in
+  this repo) documenting the three new required vars.
+- Frontend: `LoginView.jsx`, `ProtectedRoute.jsx` (redirects to `/login` when there's no stored
+  token), `client.js` now attaches the token to every request and clears it on a 401/403,
+  working logout button in `Layout.jsx`.
+- 98 backend tests (92 existing + 6 new, using their own monkeypatched test credentials, not
+  real `.env` values) + 18 frontend tests (15 existing + 3 new) passing.
+- Manually tested live end-to-end after generating real credentials: login works, logout
+  actually kills the session (confirmed cross-tab - logging out in one tab blocks a fresh
+  `/dashboard` visit in another, not just hides it in the tab that logged out), direct-URL
+  access to `/dashboard` while logged out redirects to `/login`.
+- PR #17 open, pending Aditi's review.
+
+**Not done yet (carries to next session):** nothing blocking - Aditi needs her own
+`ADMIN_PASSWORD_HASH`/`JWT_SECRET_KEY` in her local `.env` (shared credential, same value,
+generated once) before she can log in once this merges.
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
