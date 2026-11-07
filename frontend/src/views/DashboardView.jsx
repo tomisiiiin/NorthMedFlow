@@ -469,7 +469,6 @@ function DashboardView() {
                 </FilterChip>
               ))}
             </div>
-            </div>
 
             {filteredSupplies.length === 0 ? (
               <p className="rounded-lg border border-line bg-panel p-5 text-ink-soft">

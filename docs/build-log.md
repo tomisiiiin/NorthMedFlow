@@ -468,5 +468,49 @@ rather than overlooked.
 `ADMIN_PASSWORD_HASH`/`JWT_SECRET_KEY` in her local `.env` (shared credential, same value,
 generated once) before she can log in once this merges.
 
+---
+
+## 2026-11-06 to 11-07 - Merged SCRUM-33/34, found and fixed a merge-broken Dashboard
+
+**Who:** Tomisin (solo session), Aditi (PR #18/#19 author)
+
+**What happened:** PR #17 (admin auth) merged first. Aditi's PR #18 (SCRUM-34, demand forecasting
+baselines) had been branched before that and never re-synced with `main`, so GitHub flagged it
+`CONFLICTING` - the first real merge conflict on this repo. Diagnosed it properly instead of
+guessing from the GitHub UI: ran the merge on a disposable local branch
+(`git merge origin/<branch> --no-commit --no-ff`) to see the actual conflict markers, rather than
+trusting GitHub's one-word status. Real git-level conflict was isolated to one file,
+`backend/requirements.txt` - both PR #17 and #18 had independently added new dependency lines in
+the same spot (bcrypt/PyJWT vs. pandas/scikit-learn/xgboost). "Accept both changes" was the
+correct resolution there, since both additions are independent, not competing edits. Full
+diagnosis process written up in `docs/git-workflow.md`'s Conflicts section as a worked example.
+
+**Bug found after merging:** "accept both changes" is only safe for a file like
+`requirements.txt` where both sides just append independent lines. Somewhere in resolving the
+frontend side of these PRs, the same blanket approach got applied to `DashboardView.jsx` (which
+Aditi had substantially redesigned - community roster, filter chips, a richer ship-first callout,
+gauge bars), leaving a stray extra `</div>` with no matching opening tag. This broke the Vite
+parser outright - `npm test`/`npm run dev` would fail immediately with a parse error, not a
+runtime bug. Caught by running the full test suite right after pulling the merge, before assuming
+everything was fine just because GitHub showed no conflicts.
+
+**Done:**
+- Removed the stray `</div>` in `DashboardView.jsx` (one line).
+- Updated two of my own older tests (`DashboardView.test.jsx`) that were checking for
+  `"Ship first: {product} to {community}"` as one combined sentence - not a regression, just
+  stale against Aditi's redesign, which now renders "Ship first" as a label and the
+  product/community as separate text. Switched to querying by the component's `region` role
+  (`aria-label="Ship first"`) instead of exact sentence text, so the test tracks the actual
+  callout rather than one specific wording of it.
+- Also had to locally regenerate `data/synthetic_usage_records.csv` (gitignored, Aditi's new
+  `test_ml_environment.py` needs it) and `pip install -r requirements.txt` to pick up the new
+  pandas/scikit-learn/xgboost dependencies - neither is a bug, just first-time-after-merge setup,
+  same pattern as the real weather CSV before.
+- 107 backend tests + 36 frontend tests pass, production build succeeds, after the fix.
+
+**Lesson:** after merging a PR (yours or a partner's), always run the full test suite and a
+production build before assuming it's fine - GitHub showing "no conflicts" only means git could
+mechanically combine the files, not that the result is syntactically or logically correct.
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->

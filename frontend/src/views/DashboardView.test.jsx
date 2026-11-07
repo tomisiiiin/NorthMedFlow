@@ -180,9 +180,8 @@ describe('DashboardView', () => {
 
     render(<DashboardView />)
 
-    expect(
-      await screen.findByText('Ship first: N95 Respirators to Churchill'),
-    ).toBeInTheDocument()
+    const callout = await screen.findByRole('region', { name: 'Ship first' })
+    expect(within(callout).getByText('N95 Respirators to Churchill')).toBeInTheDocument()
   })
 
   it('does not show the "ship first" callout when nothing has rank 1', async () => {
@@ -207,7 +206,7 @@ describe('DashboardView', () => {
     render(<DashboardView />)
 
     expect(await screen.findByText('Prioritized Supplies')).toBeInTheDocument()
-    expect(screen.queryByText(/Ship first:/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Ship first' })).not.toBeInTheDocument()
   })
 
   it('shows an error message when the API request fails', async () => {

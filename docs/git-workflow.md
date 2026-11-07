@@ -100,3 +100,47 @@ manually resolve, then `git add` the resolved file and commit. Rare for us given
 split (frontend vs. DB) - most likely to happen on shared files like this repo's `README.md`.
 If it happens: don't panic, read the conflict markers (`<<<<<<<` / `=======` / `>>>>>>>`), pick/
 merge the right content, delete the markers, `git add`, commit.
+
+### Worked example: PR #18 (2026-11-06)
+
+First real conflict on this repo, so documenting the actual diagnosis process, not just the
+abstract version above.
+
+**What GitHub showed:** PR #18 (`SCRUM-34-...`) marked `CONFLICTING` against `main`, with no
+detail on *why* beyond "this branch has conflicts that must be resolved."
+
+**Why it happened, even though Aditi had already pulled `main` locally:** pulling updates your
+local `main` branch, not your feature branch. A feature branch stays frozen at whatever commit it
+was created from until you specifically `git merge main` (or rebase) *into* it. Aditi's branch was
+created before PR #17 (admin auth) merged, and never got `main` merged back into it afterward - so
+from GitHub's point of view, her branch and the current `main` both independently added new lines
+in the exact same spot of `backend/requirements.txt` (PR #17 added `bcrypt`/`PyJWT`, PR #18 added
+`pandas`/`scikit-learn`/`xgboost`), and git can't guess the order you want them combined in.
+
+**How to actually find out what's conflicting, without guessing from the GitHub UI alone:**
+```bash
+git fetch origin
+git checkout -b _scratch-merge-test origin/main
+git merge origin/<their-branch-name> --no-commit --no-ff
+```
+This does a real merge attempt on a disposable branch - safe, nothing real gets touched. It either
+completes cleanly (abort/delete the scratch branch, nothing to do) or shows the actual `CONFLICT`
+markers in the actual files, which is far more specific than GitHub's one-word status. Clean up
+after with `git merge --abort` (if mid-conflict) then `git checkout <your real branch>` and
+`git branch -D _scratch-merge-test`.
+
+**Also worth doing:** `git diff --name-status origin/main origin/<their-branch>` lists every file
+that actually differs - useful for sanity-checking a PR description against what it really
+contains, not just for finding conflicts. In this case it confirmed the conflict was isolated to
+one file, and that some files listed as "deleted" in the diff weren't real deletions - they just
+never existed yet on the older branch (git's merge handles that correctly on its own, no action
+needed for those).
+
+**Resolution:** `backend/requirements.txt` - both additions are independent and compatible (two
+different features' dependencies, not competing edits), so "accept both changes" is correct here.
+Not every conflict is this simple; this one happened to be, because both sides only *added* lines
+rather than editing the same existing line differently.
+
+**Lesson for next time:** a long-lived branch should periodically merge (or rebase onto) `main`
+while it's being worked on, not just once at the very end - keeps conflicts small and frequent
+instead of large and surprising right before merging.
