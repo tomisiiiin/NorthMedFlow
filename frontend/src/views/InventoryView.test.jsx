@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { fetchCommunities, fetchInventory, fetchSupplies } from '../api/client'
 import InventoryView from './InventoryView'
@@ -19,14 +20,15 @@ describe('InventoryView', () => {
     fetchCommunities.mockResolvedValue([
       { id: 'fac-1', name: 'Iqaluit General Hospital' },
     ])
-    fetchSupplies.mockResolvedValue([{ id: 'prod-1', name: 'N95 Respirators' }])
+    fetchSupplies.mockResolvedValue([{ id: 'prod-1', name: 'N95 Respirators', category: 'PPE' }])
 
     render(<InventoryView />)
 
-    expect(await screen.findByText('Iqaluit General Hospital')).toBeInTheDocument()
-    expect(screen.getByText('N95 Respirators')).toBeInTheDocument()
-    expect(screen.getByText('42')).toBeInTheDocument()
-    expect(screen.getByText('10')).toBeInTheDocument()
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('Iqaluit General Hospital')).toBeInTheDocument()
+    expect(within(table).getByText('N95 Respirators')).toBeInTheDocument()
+    expect(within(table).getByText('42')).toBeInTheDocument()
+    expect(within(table).getByText('10')).toBeInTheDocument()
   })
 
   it('falls back to a placeholder when a facility or product id has no match', async () => {
@@ -44,8 +46,30 @@ describe('InventoryView', () => {
 
     render(<InventoryView />)
 
-    expect(await screen.findByText('Unknown facility')).toBeInTheDocument()
-    expect(screen.getByText('Unknown product')).toBeInTheDocument()
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('Unknown facility')).toBeInTheDocument()
+    expect(within(table).getByText('Unknown product')).toBeInTheDocument()
+  })
+
+  it('can show only lines at or below their reorder point', async () => {
+    const user = userEvent.setup()
+    fetchInventory.mockResolvedValue([
+      { id: 'inv-1', facility_id: 'f', product_id: 'low', quantity_on_hand: 3, reorder_point: 10 },
+      { id: 'inv-2', facility_id: 'f', product_id: 'ok', quantity_on_hand: 50, reorder_point: 10 },
+    ])
+    fetchCommunities.mockResolvedValue([{ id: 'f', name: 'Churchill Health Centre' }])
+    fetchSupplies.mockResolvedValue([
+      { id: 'low', name: 'Syringes' },
+      { id: 'ok', name: 'Medical Tape' },
+    ])
+
+    render(<InventoryView />)
+
+    await user.click(await screen.findByRole('checkbox', { name: /At or below reorder point/ }))
+
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('Syringes')).toBeInTheDocument()
+    expect(within(table).queryByText('Medical Tape')).not.toBeInTheDocument()
   })
 
   it('shows an error message when any request fails', async () => {
