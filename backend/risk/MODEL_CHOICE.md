@@ -2,50 +2,59 @@
 
 ## Decision
 
-**Logistic Regression is the chosen stockout-risk classifier.**
+**XGBoost is the chosen stockout-risk classifier.**
+
+(Revised 2026-11-09 - originally Logistic Regression, on a near-tied result from before
+Aditi's inventory-level fix. See "Why this changed" below.)
 
 ## Results
 
 `scripts/evaluate_stockout_risk.py`, trained on 7207 rows and tested on 1802 held-out rows
-(stratified split, never seen during training) from `data/stockout_risk_dataset.csv`:
+(stratified split, never seen during training) from `data/stockout_risk_dataset.csv`, rebuilt
+after Aditi lowered several synthetic inventory levels to realistic values (previously every
+product was comfortably stocked, so the dataset leaned more heavily on the synthetic stock-level
+sweeps described in `features.py`'s docstring - now a meaningful share of the at-risk examples
+come from real, not swept, inventory numbers):
 
 | Model | Precision | Recall | F1 | ROC-AUC |
 |---|---|---|---|---|
-| **Logistic Regression** | **0.974** | 0.968 | **0.971** | 0.995 |
-| XGBoost | 0.973 | 0.968 | 0.970 | **0.997** |
+| Logistic Regression | **0.968** | 0.966 | 0.967 | 0.993 |
+| **XGBoost** | 0.967 | **0.979** | **0.973** | **0.996** |
 
-Essentially a tie - XGBoost's ROC-AUC is marginally higher, Logistic Regression's F1 is
-marginally higher. Neither difference is large enough to be the deciding factor.
+Not a tie this time - XGBoost leads on recall, F1, and ROC-AUC, only a hair behind on
+precision.
 
-## Why Logistic Regression, given the near-tie
+## Why this changed from the original decision
 
-Same philosophy as the forecasting decision (see `forecasting/MODEL_CHOICE.md`): don't reach
-for the more complex model unless it actually earns it, and here it didn't - the gap is
-noise-sized, not a real performance advantage. On top of that, Logistic Regression has a real
-practical edge for this specific use case: it's directly interpretable (its coefficients show
-exactly how much each feature pushes the risk prediction up or down), which matters for a
-decision-support tool a coordinator needs to trust and potentially question - "why is this
-flagged as at-risk?" has a legible answer with Logistic Regression that XGBoost's ensemble of
-trees doesn't give as directly.
+The original comparison (see the first entry in git history for this file) was run against
+inventory data where literally nothing was realistically low - every at-risk example in that
+dataset came from the synthetic stock-level sweep in `build_stockout_risk_dataset.py`, not real
+observed stock. That made the two models' scores nearly indistinguishable, and the tie-breaker
+was Logistic Regression's interpretability advantage, not a real performance edge.
 
-## Why both scores are so high (worth being upfront about)
+With real at-risk examples now in the mix, XGBoost's recall advantage (97.9% vs 96.6%) is a
+real, repeatable gap, not noise - and recall matters more than precision for this specific
+decision: missing a product that's genuinely about to stock out is worse than a false alarm
+that gets double-checked and dismissed. That's enough to outweigh Logistic Regression's
+interpretability edge this time.
 
-Both models score 97%+ across the board, which could look suspicious. It's explained, not a
-bug: as documented in `features.py`, the label is a close-to-deterministic function of several
-of the same numbers used as features (quantity_on_hand, avg_usage, delivery_time_days), by
-design - the classifier's job here is to learn to approximate `scoring.py`'s already-validated
-rule from leading indicators, not to discover a hidden pattern in noisy real-world outcome
-data. A near-perfect score means both models correctly recovered that rule, which is a
-legitimate result given the setup - not evidence the dataset or the evaluation is broken.
+## Why both scores are still high (worth being upfront about)
 
-**Caveat for the report:** this should be described honestly as "the classifier learned to
-reproduce a known deterministic rule from leading indicators," not "the classifier discovered
-97% of real-world stockout risk" - those are different claims, and only the first one is
-actually what was tested here. True generalization to novel situations would need real
-historical stockout outcome data, which doesn't exist in this project yet.
+Both models still score 96%+ across the board. Still explained, not a bug, same reasoning as
+before: the label is a close-to-deterministic function of several of the same numbers used as
+features (`quantity_on_hand`, `avg_usage`, `delivery_time_days`), by design - see
+`features.py`'s docstring. The classifier's job is to learn to approximate `scoring.py`'s
+already-validated rule from leading indicators, not to discover a hidden pattern in noisy
+real-world outcome data.
+
+**Caveat for the report, unchanged:** describe this as "the classifier learned to reproduce a
+known deterministic rule from leading indicators," not "the classifier discovered real-world
+stockout risk." True generalization to novel situations would need real historical stockout
+outcome data, which doesn't exist in this project yet.
 
 ## What "chosen" means in code
 
-`risk.models.train_logistic_regression` is the production stockout-risk classifier.
-`train_xgboost_classifier` is kept (not deleted) as the comparison baseline, same reasoning as
-keeping the forecasting comparison models.
+`risk.models.train_xgboost_classifier` is the production stockout-risk classifier.
+`train_logistic_regression` is kept (not deleted) as the comparison baseline and as a fallback
+worth re-checking if the dataset's composition changes again (e.g. once real weather/transport
+data feeds into a future version of this model).
