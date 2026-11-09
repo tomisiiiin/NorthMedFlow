@@ -149,3 +149,23 @@ class LoginRequest(BaseModel):
 class LoginResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
+
+
+class MLPredictionRequest(BaseModel):
+    facility_id: UUID
+    product_id: UUID
+
+
+class ForecastResponse(BaseModel):
+    facility_id: UUID
+    product_id: UUID
+    predicted_daily_usage: float
+    model: str
+
+
+class StockoutRiskResponse(BaseModel):
+    facility_id: UUID
+    product_id: UUID
+    at_risk: bool
+    probability: float
+    model: str
