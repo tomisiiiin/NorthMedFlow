@@ -1,11 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
-import { fetchCommunities, fetchPriorities } from '../api/client'
+import userEvent from '@testing-library/user-event'
+import {
+  fetchCommunities,
+  fetchForecast,
+  fetchPriorities,
+  fetchStockoutRisk,
+} from '../api/client'
 import RiskView from './RiskView'
 
 vi.mock('../api/client', () => ({
   fetchCommunities: vi.fn(),
   fetchPriorities: vi.fn(),
+  fetchForecast: vi.fn(),
+  fetchStockoutRisk: vi.fn(),
 }))
 
 const communities = [
@@ -93,5 +101,89 @@ describe('RiskView', () => {
     render(<RiskView />)
 
     expect(await screen.findByText(/Failed to load risk data/)).toBeInTheDocument()
+  })
+
+  describe('ML predictions on a vital-at-risk row', () => {
+    const user = userEvent.setup()
+
+    it('fetches and shows the forecast and risk prediction when a row is clicked', async () => {
+      fetchCommunities.mockResolvedValue(communities)
+      fetchPriorities.mockResolvedValue(priorities)
+      fetchForecast.mockResolvedValue({
+        facility_id: 'a',
+        product_id: 'p1',
+        predicted_daily_usage: 12.345,
+        model: 'Moving Average (7-day)',
+      })
+      fetchStockoutRisk.mockResolvedValue({
+        facility_id: 'a',
+        product_id: 'p1',
+        at_risk: true,
+        probability: 0.874,
+        model: 'XGBoost',
+      })
+
+      render(<RiskView />)
+
+      const row = await screen.findByRole('button', { name: /IV Fluid Bags/ })
+      await user.click(row)
+
+      expect(fetchForecast).toHaveBeenCalledWith('a', 'p1')
+      expect(fetchStockoutRisk).toHaveBeenCalledWith('a', 'p1')
+      expect(await screen.findByText('12.3 units/day')).toBeInTheDocument()
+
+      const panel = screen.getByText(/Stockout risk/).closest('dl')
+      expect(within(panel).getByText(/At risk/)).toBeInTheDocument()
+      expect(within(panel).getByText('(87%)')).toBeInTheDocument()
+    })
+
+    it('collapses the panel when the same row is clicked again', async () => {
+      fetchCommunities.mockResolvedValue(communities)
+      fetchPriorities.mockResolvedValue(priorities)
+      fetchForecast.mockResolvedValue({
+        facility_id: 'a',
+        product_id: 'p1',
+        predicted_daily_usage: 5,
+        model: 'Moving Average (7-day)',
+      })
+      fetchStockoutRisk.mockResolvedValue({
+        facility_id: 'a',
+        product_id: 'p1',
+        at_risk: false,
+        probability: 0.1,
+        model: 'XGBoost',
+      })
+
+      render(<RiskView />)
+
+      const row = await screen.findByRole('button', { name: /IV Fluid Bags/ })
+      await user.click(row)
+      expect(await screen.findByText('5.0 units/day')).toBeInTheDocument()
+
+      await user.click(row)
+      expect(screen.queryByText('5.0 units/day')).not.toBeInTheDocument()
+    })
+
+    it('shows an error if the ML prediction request fails', async () => {
+      fetchCommunities.mockResolvedValue(communities)
+      fetchPriorities.mockResolvedValue(priorities)
+      fetchForecast.mockRejectedValue(new Error('/ml/forecast failed: 404'))
+      fetchStockoutRisk.mockResolvedValue({
+        facility_id: 'a',
+        product_id: 'p1',
+        at_risk: false,
+        probability: 0.1,
+        model: 'XGBoost',
+      })
+
+      render(<RiskView />)
+
+      const row = await screen.findByRole('button', { name: /IV Fluid Bags/ })
+      await user.click(row)
+
+      expect(
+        await screen.findByText(/Could not load ML predictions/),
+      ).toBeInTheDocument()
+    })
   })
 })

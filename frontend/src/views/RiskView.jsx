@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchCommunities, fetchPriorities } from '../api/client'
+import { fetchCommunities, fetchForecast, fetchPriorities, fetchStockoutRisk } from '../api/client'
 import PageHeader from '../components/PageHeader'
 import { StatusDot, StatusPill } from '../components/StatusBadge'
 import {
@@ -221,11 +221,70 @@ function RiskScatter({ items }) {
   )
 }
 
+/**
+ * Live ML predictions for one facility/product pair - fetched on demand
+ * when a row is expanded, not for all items up front (99 pairs x 2 calls
+ * each would be wasteful for something most of the list is never opened).
+ */
+function MlPredictionPanel({ facilityId, productId }) {
+  const [state, setState] = useState({ status: 'loading', forecast: null, risk: null, error: null })
+
+  useEffect(() => {
+    let cancelled = false
+    setState({ status: 'loading', forecast: null, risk: null, error: null })
+
+    Promise.all([fetchForecast(facilityId, productId), fetchStockoutRisk(facilityId, productId)])
+      .then(([forecast, risk]) => {
+        if (!cancelled) setState({ status: 'ready', forecast, risk, error: null })
+      })
+      .catch((err) => {
+        if (!cancelled) setState({ status: 'error', forecast: null, risk: null, error: err.message })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [facilityId, productId])
+
+  if (state.status === 'loading') {
+    return <p className="px-5 py-3 text-xs text-ink-soft">Loading ML predictions...</p>
+  }
+
+  if (state.status === 'error') {
+    return (
+      <p className="px-5 py-3 text-xs text-critical">
+        Could not load ML predictions: {state.error}
+      </p>
+    )
+  }
+
+  return (
+    <dl className="grid grid-cols-2 gap-3 border-t border-line bg-paper px-5 py-3 text-xs">
+      <div>
+        <dt className="font-sans text-ink-soft">Forecast ({state.forecast.model})</dt>
+        <dd className="figures mt-0.5 text-sm font-semibold">
+          {state.forecast.predicted_daily_usage.toFixed(1)} units/day
+        </dd>
+      </div>
+      <div>
+        <dt className="font-sans text-ink-soft">Stockout risk ({state.risk.model})</dt>
+        <dd className="mt-0.5 text-sm font-semibold">
+          {state.risk.at_risk ? 'At risk' : 'Not at risk'}{' '}
+          <span className="figures text-ink-soft">
+            ({(state.risk.probability * 100).toFixed(0)}%)
+          </span>
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
 function RiskView() {
   const [communities, setCommunities] = useState([])
   const [priorities, setPriorities] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [expandedKey, setExpandedKey] = useState(null)
 
   useEffect(() => {
     Promise.all([fetchCommunities(), fetchPriorities()])
@@ -337,25 +396,36 @@ function RiskView() {
             </p>
           ) : (
             <ul className="divide-y divide-line">
-              {vitalAtRisk.map((item) => (
-                <li
-                  key={`${item.facility_id}-${item.product_id}`}
-                  className="flex items-center justify-between gap-3 px-5 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{item.product_name}</p>
-                    <p className="text-xs text-ink-soft">
-                      {item.community}, {CRITICALITY_LABELS[item.criticality].toLowerCase()}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <StatusPill status={getItemStatus(item)} />
-                    <p className="figures mt-1 text-xs text-ink-soft">
-                      {formatSignedDays(getBufferDays(item))} days margin
-                    </p>
-                  </div>
-                </li>
-              ))}
+              {vitalAtRisk.map((item) => {
+                const key = `${item.facility_id}-${item.product_id}`
+                const isExpanded = expandedKey === key
+                return (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedKey(isExpanded ? null : key)}
+                      aria-expanded={isExpanded}
+                      className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left hover:bg-paper"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{item.product_name}</p>
+                        <p className="text-xs text-ink-soft">
+                          {item.community}, {CRITICALITY_LABELS[item.criticality].toLowerCase()}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <StatusPill status={getItemStatus(item)} />
+                        <p className="figures mt-1 text-xs text-ink-soft">
+                          {formatSignedDays(getBufferDays(item))} days margin
+                        </p>
+                      </div>
+                    </button>
+                    {isExpanded && (
+                      <MlPredictionPanel facilityId={item.facility_id} productId={item.product_id} />
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           )}
         </section>
