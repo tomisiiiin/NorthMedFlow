@@ -12,7 +12,15 @@ FEATURE_COLUMNS = [
 
 
 def moving_average_forecast(history, window=7):
-    """Predict demand using the average of the previous 7 days."""
+    """
+    Predict demand using the average of the previous 7 days.
+
+    This is the chosen production forecasting method - see MODEL_CHOICE.md
+    in this folder. It out-performed both Linear Regression and XGBoost
+    (lower MAE/RMSE) when evaluated against synthetic_usage_records.csv in
+    scripts/evaluate_forecasting.py, a real result worth keeping rather
+    than picking a fancier model that measured worse.
+    """
     if len(history) < window:
         raise ValueError(f"At least {window} historical values are required.")
 
