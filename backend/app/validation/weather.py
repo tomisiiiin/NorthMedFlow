@@ -14,7 +14,27 @@ Reused by both the real (ECCC) and synthetic weather data, since they share
 the same schema (see backend/scripts/generate_weather_data.py).
 """
 
+import math
 from datetime import datetime
+
+
+def _is_missing(raw) -> bool:
+    """
+    True for anything that means "no value here" - None, empty string, or
+    NaN. Needed because pandas represents a missing numeric cell as
+    float('nan'), not None/"" - a plain `raw in (None, "")` check (what
+    this module used before) silently lets NaN through into float(raw),
+    which then fails the plausible-range check and gets reported as an
+    "implausible" value instead of being recognized as the missing
+    reading it actually is. Found while re-validating the real ECCC data
+    for Week 7 - every one of its ~260 missing temperature readings was
+    being misreported this way.
+    """
+    if raw is None or raw == "":
+        return True
+    if isinstance(raw, float) and math.isnan(raw):
+        return True
+    return False
 
 
 KNOWN_COMMUNITIES = {"Iqaluit", "Yellowknife", "Whitehorse", "Inuvik", "Churchill"}
@@ -98,7 +118,7 @@ def _check_temperature_range(rows: list[dict]) -> list[str]:
     problems = []
     for row in rows:
         raw = row.get("temperature_c")
-        if raw in (None, ""):
+        if _is_missing(raw):
             continue
         value = float(raw)
         if not (low <= value <= high):
@@ -114,7 +134,7 @@ def _check_non_negative_fields(rows: list[dict]) -> list[str]:
     for row in rows:
         for field in NON_NEGATIVE_FIELDS:
             raw = row.get(field)
-            if raw in (None, ""):
+            if _is_missing(raw):
                 continue
             if float(raw) < 0:
                 problems.append(
@@ -146,7 +166,7 @@ def _check_missing_rate_per_field_per_location(rows: list[dict]) -> list[str]:
         for field in numeric_fields:
             if field in FIELDS_WITH_KNOWN_GAPS:
                 continue
-            missing = sum(1 for r in location_rows if r.get(field) in (None, ""))
+            missing = sum(1 for r in location_rows if _is_missing(r.get(field)))
             rate = missing / len(location_rows)
             if rate > MAX_MISSING_RATE:
                 problems.append(
