@@ -30,6 +30,12 @@ async function getJson(path) {
 
   if (response.status === 401 || response.status === 403) {
     clearToken()
+    // A redirect alone isn't enough here - the caller's .then/.catch would
+    // still run on whatever's left of this function and could flash a raw
+    // error UI for a moment before the browser navigates away. Returning a
+    // promise that never resolves means nothing downstream ever runs.
+    window.location.href = '/login'
+    return new Promise(() => {})
   }
 
   if (!response.ok) {

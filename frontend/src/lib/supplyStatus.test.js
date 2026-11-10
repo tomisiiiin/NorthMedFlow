@@ -24,6 +24,25 @@ describe('getItemStatus', () => {
   it('is unknown when the supply could not be scored', () => {
     expect(getItemStatus({ buffer_days: null, days_remaining: null })).toBe('unknown')
   })
+
+  it('treats a vital or essential stockout as critical', () => {
+    expect(getItemStatus({ buffer_days: 0, criticality: 'vital' })).toBe('critical')
+    expect(getItemStatus({ buffer_days: -1, criticality: 'essential' })).toBe('critical')
+  })
+
+  it('only treats a non-essential stockout as a warning, not critical', () => {
+    expect(getItemStatus({ buffer_days: 0, criticality: 'non_essential' })).toBe('warning')
+    expect(getItemStatus({ buffer_days: -5, criticality: 'non_essential' })).toBe('warning')
+  })
+
+  it('treats a non-essential supply with any positive buffer as stable, regardless of margin size', () => {
+    expect(getItemStatus({ buffer_days: 0.1, criticality: 'non_essential' })).toBe('stable')
+  })
+
+  it('treats unspecified criticality the same as vital/essential (fail safe)', () => {
+    expect(getItemStatus({ buffer_days: 0 })).toBe('critical')
+    expect(getItemStatus({ buffer_days: 3 })).toBe('warning')
+  })
 })
 
 describe('getBufferDays', () => {
