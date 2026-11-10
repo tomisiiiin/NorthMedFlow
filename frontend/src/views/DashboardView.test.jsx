@@ -16,6 +16,13 @@ vi.mock('../api/client', () => ({
   fetchPriorities: vi.fn(),
 }))
 
+// react-globe.gl needs real WebGL, which jsdom can't provide - see
+// src/components/map/GlobeMapModal.test.jsx for its own dedicated tests.
+// Here we only need to confirm the Dashboard's button actually opens it.
+vi.mock('react-globe.gl', () => ({
+  default: () => <div data-testid="mock-globe" />,
+}))
+
 function priority(overrides) {
   return {
     facility_id: 1,
@@ -231,5 +238,18 @@ describe('DashboardView', () => {
     expect(
       await screen.findByText('No inventory records are available yet.'),
     ).toBeInTheDocument()
+  })
+
+  it('opens the interactive globe when "Expand to interactive globe" is clicked', async () => {
+    mockApi({})
+    const user = userEvent.setup()
+
+    render(<DashboardView />)
+
+    await screen.findByText('No inventory records are available yet.')
+    await user.click(screen.getByRole('button', { name: 'Expand to interactive globe' }))
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByTestId('mock-globe')).toBeInTheDocument()
   })
 })
