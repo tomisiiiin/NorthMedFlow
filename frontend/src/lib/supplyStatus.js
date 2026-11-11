@@ -179,3 +179,14 @@ export function formatSignedDays(value) {
   const rounded = Number(value).toFixed(1)
   return Number(value) > 0 ? `+${rounded}` : rounded
 }
+
+/**
+ * Human-readable margin, e.g. "5.0 days short" or "2.0 days to spare".
+ * Shares the buffer <= 0 reading with getItemStatus so every page describes
+ * the same number the same way instead of each view re-deriving it.
+ */
+export function describeBuffer(buffer) {
+  if (buffer == null) return null
+  if (buffer <= 0) return `${Math.abs(buffer).toFixed(1)} days short`
+  return `${buffer.toFixed(1)} days to spare`
+}
