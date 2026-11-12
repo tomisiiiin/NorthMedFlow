@@ -44,6 +44,30 @@ async function getJson(path) {
   return response.json()
 }
 
+// POST helper for the /ml/* endpoints (forecast/risk) - takes a JSON body
+// and otherwise behaves exactly like getJson above (same token handling).
+async function postJson(path, body) {
+  const token = getToken()
+
+  const response = await fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  })
+
+  if (response.status === 401 || response.status === 403) {
+    clearToken()
+  }
+
+  if (!response.ok) {
+    throw new Error(`${path} failed: ${response.status}`)
+  }
+  return response.json()
+}
+
 export async function login(username, password) {
   const response = await fetch(`${API_URL}/auth/login`, {
     method: 'POST',
@@ -73,4 +97,12 @@ export function fetchInventory() {
 
 export function fetchPriorities() {
   return getJson('/priorities/')
+}
+
+export function fetchForecast(facilityId, productId) {
+  return postJson('/ml/forecast', { facility_id: facilityId, product_id: productId })
+}
+
+export function fetchStockoutRisk(facilityId, productId) {
+  return postJson('/ml/risk', { facility_id: facilityId, product_id: productId })
 }
