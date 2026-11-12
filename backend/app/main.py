@@ -21,6 +21,7 @@ from app.routers import (
     communities,
     supplies,
     inventory,
+    ml,
     transport_conditions,
     priorities,
 )
@@ -82,6 +83,13 @@ app.include_router(
     priorities.router,
     prefix="/priorities",
     tags=["Priorities"],
+    dependencies=admin_only,
+)
+
+app.include_router(
+    ml.router,
+    prefix="/ml",
+    tags=["ML"],
     dependencies=admin_only,
 )
 

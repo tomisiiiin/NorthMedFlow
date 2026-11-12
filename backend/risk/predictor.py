@@ -1,0 +1,126 @@
+"""
+Live predictions for the two ML models wired into the API (Week 8).
+
+Forecasting needs no training at all - Moving Average just needs the
+most recent real usage history, computed fresh on every call.
+
+The stockout-risk classifier (XGBoost - see MODEL_CHOICE.md) can't be
+retrained on every request, but training on ~9000 rows takes a fraction
+of a second, so rather than ship a persisted model file that could go
+stale against the live database, it's trained once per backend process
+(first request that needs it) and cached in memory for the rest of the
+process's life. Restarting the server (e.g. after new usage/inventory
+data lands) picks up fresh data automatically.
+"""
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Facility, MedicalProduct
+from forecasting.baselines import moving_average_forecast
+from .dataset import build_dataset_rows, load_delivery_times, load_snapshots, load_usage_series
+from .features import FEATURE_COLUMNS, MIN_HISTORY_DAYS, compute_usage_statistics, to_feature_dict, CRITICALITY_RANK, DEFAULT_CRITICALITY_RANK
+from .models import train_xgboost_classifier
+
+_cached_classifier = None
+
+
+def _get_classifier(db: Session):
+    """Trains the production stockout-risk classifier on first use, then reuses it."""
+    global _cached_classifier
+    if _cached_classifier is None:
+        import pandas as pd
+
+        rows = build_dataset_rows(db)
+        train_data = pd.DataFrame(rows)
+        _cached_classifier = train_xgboost_classifier(train_data)
+    return _cached_classifier
+
+
+def reset_classifier_cache():
+    """For tests, and for picking up fresh data without a full server restart."""
+    global _cached_classifier
+    _cached_classifier = None
+
+
+class PredictionNotAvailable(Exception):
+    """Raised when there isn't enough data to predict for a facility/product pair."""
+
+
+def _find_facility_product_names(db: Session, facility_id, product_id):
+    facility = db.get(Facility, facility_id)
+    product = db.get(MedicalProduct, product_id)
+    if facility is None or product is None:
+        raise PredictionNotAvailable("Unknown facility or product.")
+    return facility, product
+
+
+def predict_demand(db: Session, facility_id, product_id) -> dict:
+    """Moving-average forecast of next-day usage, from real recent history."""
+    _find_facility_product_names(db, facility_id, product_id)
+
+    usage_series = load_usage_series(db)
+    daily_quantities = usage_series.get((facility_id, product_id), [])
+
+    if len(daily_quantities) < 7:
+        raise PredictionNotAvailable(
+            "At least 7 days of usage history are required to forecast."
+        )
+
+    predicted = moving_average_forecast(daily_quantities, window=7)
+
+    return {
+        "facility_id": str(facility_id),
+        "product_id": str(product_id),
+        "predicted_daily_usage": predicted,
+        "model": "Moving Average (7-day)",
+    }
+
+
+def predict_stockout_risk(db: Session, facility_id, product_id) -> dict:
+    """XGBoost stockout-risk prediction for one facility/product pair, using its current, real snapshot."""
+    import pandas as pd
+
+    facility, product = _find_facility_product_names(db, facility_id, product_id)
+
+    snapshots = load_snapshots(db)
+    snapshot = snapshots.get((facility_id, product_id))
+    if snapshot is None:
+        raise PredictionNotAvailable("No inventory record for this facility/product.")
+    _facility_name, _product_name, quantity_on_hand, reorder_point, criticality = snapshot
+
+    delivery_times = load_delivery_times(db)
+    delivery_time_days = delivery_times.get((facility_id, product_id))
+    if delivery_time_days is None:
+        raise PredictionNotAvailable("No delivery-time history for this facility/product.")
+
+    usage_series = load_usage_series(db)
+    daily_quantities = usage_series.get((facility_id, product_id), [])
+    if len(daily_quantities) < MIN_HISTORY_DAYS:
+        raise PredictionNotAvailable(
+            f"At least {MIN_HISTORY_DAYS} days of usage history are required."
+        )
+
+    stats = compute_usage_statistics(daily_quantities)
+    feature_dict = {
+        "quantity_on_hand": quantity_on_hand,
+        "reorder_point": reorder_point,
+        "delivery_time_days": delivery_time_days,
+        "criticality_rank": CRITICALITY_RANK.get(criticality, DEFAULT_CRITICALITY_RANK),
+        "avg_usage": stats["avg_usage"],
+        "usage_std": stats["usage_std"],
+        "usage_trend": stats["usage_trend"],
+    }
+
+    classifier = _get_classifier(db)
+    features_df = pd.DataFrame([feature_dict])[FEATURE_COLUMNS]
+    at_risk = bool(classifier.predict(features_df)[0])
+    probability = float(classifier.predict_proba(features_df)[0][1])
+
+    return {
+        "facility_id": str(facility_id),
+        "product_id": str(product_id),
+        "at_risk": at_risk,
+        "probability": probability,
+        "model": "XGBoost",
+    }
