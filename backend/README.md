@@ -1,6 +1,6 @@
 # NorthMedFlow Backend
 
-FastAPI backend with machine learning support for demand forecasting using pandas, scikit-learn, and XGBoost. OR-Tools will be added when optimization work begins.
+FastAPI backend with machine learning support for demand forecasting using pandas, scikit-learn, and XGBoost, and shipment optimization using PuLP.
 
 ## Setup (First Time)
 
@@ -63,6 +63,34 @@ The test verifies that:
 - MAE and RMSE evaluation metrics are calculated successfully.
 
 This is an environment smoke test, not a production forecasting pipeline.
+
+## Shipment Optimization (SCRUM-46)
+
+The solver in `optimization/solver.py` implements the formulation in `docs/optimization-formulation.md`.
+
+| Library | Version | Purpose |
+|---|---|---|
+| PuLP | 2.9.0 | Builds the optimization model; includes the CBC solver, so nothing else needs installing |
+
+PuLP is pinned to 2.9.0 because PuLP 4.x changed its variable API.
+
+### Run the sample scenario
+
+From the `backend` directory, with the virtual environment activated:
+
+```bash
+python -m scripts.run_sample_optimization
+```
+
+This solves the hand-checkable sample in `optimization/sample_data.py` (2 facilities, 3 products, one facility with tight capacity) and prints the plan. The expected answer is worked out in that file's docstring.
+
+### Run the solver tests
+
+```bash
+python -m pytest app/tests/test_optimization.py -v
+```
+
+This is the first working solver on plain inputs. Connecting it to live forecasts, the stockout classifier and the transport-risk model is SCRUM-48.
 
 ## Run the Development Server
 
