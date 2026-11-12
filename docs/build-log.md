@@ -584,5 +584,54 @@ mechanically combine the files, not that the result is syntactically or logicall
 
 **Not done yet:** Develop and evaluate the transportation disruption-risk baseline, including missing-data handling, scenario tests, and documentation of assumptions and limitations.
 
+## SCRUM-39 – Transportation Disruption Risk Baseline
+
+### Objective
+Develop a transparent, rule-based baseline to assess potential transportation disruption risk using historical weather observations from the five NorthMedFlow communities.
+
+### Implementation
+Created `backend/risk/transportation_features.py` with:
+
+- Weather feature preparation for temperature, precipitation, and maximum daily wind gust.
+- Missing-value handling without replacing missing observations with zero.
+- Validation of community names and plausible weather values.
+- A rule-based risk score using three provisional indicators:
+  - Extreme cold: temperature <= -30°C.
+  - Heavy precipitation: daily precipitation >= 10 mm.
+  - Strong wind gust: maximum daily gust >= 60 km/h.
+- Risk levels:
+  - 0 triggered indicators: Low.
+  - 1 triggered indicator: Moderate.
+  - 2 or more triggered indicators: High.
+  - Insufficient core weather observations with no triggered indicators: Unknown.
+
+### Data and Limitations
+- Uses historical daily ECCC weather observations.
+- The wind field represents maximum daily wind gust, not sustained wind speed.
+- Snowfall was excluded because observations are unavailable for four of the five communities.
+- Visibility and weather warnings were excluded because these fields have no usable observations.
+- Missing values are preserved rather than imputed as zero.
+- Thresholds are provisional heuristic assumptions, not validated transportation safety limits.
+- The score is an indicator, not a probability of disruption.
+- The baseline does not provide real-time, forecast-based, or route-specific risk predictions.
+- Synthetic transport-condition records were not used as ground-truth weather-disruption labels.
+
+### Testing
+Created `backend/app/tests/test_transportation_risk.py`.
+
+Test coverage includes:
+- Missing-value handling.
+- Feature preparation and data coverage.
+- Input validation.
+- High, moderate, low, and unknown risk assessments.
+
+**Result:** 20 tests passed.
+
+### Git
+- Branch: `SCRUM-39-Develop-Transportation-Disruption-Risk-Model`
+- Commit: `4d7eab1`
+- Commit message: `SCRUM-39 Add transportation disruption risk baseline`
+- Pushed successfully to GitHub
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
