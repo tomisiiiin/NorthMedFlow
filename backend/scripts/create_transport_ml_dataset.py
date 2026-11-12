@@ -5,7 +5,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parents[2]
 
 SHIPMENT_FILE = BASE_DIR / "data" / "synthetic_shipments.csv"
-WEATHER_FILE = BASE_DIR / "data" / "synthetic_weather_observations.csv"
+WEATHER_FILE = BASE_DIR / "data" / "real_weather_observations_2023_2025.csv"
 TRANSPORT_FILE = BASE_DIR / "data" / "synthetic_transport_conditions.csv"
 
 OUTPUT_FILE = BASE_DIR / "data" / "transport_ml_dataset.csv"
@@ -39,8 +39,9 @@ def prepare_weather(weather):
     """Prepare hourly weather observations."""
 
     weather["observed_at"] = pd.to_datetime(
-        weather["observed_at"]
-    )
+        weather["observed_at"],
+        utc=True
+    ).dt.tz_localize(None)
 
     weather = weather.sort_values(
         ["location", "observed_at"]
@@ -48,24 +49,25 @@ def prepare_weather(weather):
 
     return weather
 
-
 def prepare_transport(transport):
-    """Prepare transport conditions and create disruption target."""
+    """Prepare transport conditions and create disruption targets."""
 
     transport["scheduled_departure"] = pd.to_datetime(
         transport["scheduled_departure"]
     )
 
     transport["disruption_target"] = (
-        transport["disruption_reason"]
-        != "No disruption"
+        transport["disruption_reason"] != "No disruption"
+    ).astype(int)
+
+    transport["cancellation_target"] = (
+        transport["shipment_status"] == "cancelled"
     ).astype(int)
 
     return transport
 
-
 def create_dataset(shipments, weather, transport):
-    """Match each shipment with the latest available weather."""
+    """Match each shipment with the latest available real weather."""
 
     dataset = shipments.merge(
         transport[
@@ -73,6 +75,7 @@ def create_dataset(shipments, weather, transport):
                 "shipment_id",
                 "transport_mode",
                 "disruption_target",
+                "cancellation_target",
             ]
         ],
         on="shipment_id",
@@ -80,25 +83,16 @@ def create_dataset(shipments, weather, transport):
     )
 
     dataset = dataset.rename(
-        columns={
-            "facility_name": "facility"
-        }
+        columns={"facility_name": "facility"}
     )
 
     weather = weather.rename(
-        columns={
-            "location": "facility"
-        }
+        columns={"location": "facility"}
     )
-
-    # Match each facility separately.
-    # This avoids merge_asof sorting issues when multiple
-    # facilities are present.
 
     matched_datasets = []
 
     for facility in dataset["facility"].unique():
-
         shipment_group = dataset[
             dataset["facility"] == facility
         ].copy()
@@ -107,12 +101,14 @@ def create_dataset(shipments, weather, transport):
             weather["facility"] == facility
         ].copy()
 
+        shipment_group["planned_departure"] = pd.to_datetime(
+            shipment_group["planned_departure"],
+            utc=True,
+        ).dt.tz_localize(None)
+
+        weather_group = weather_group.sort_values("observed_at")
         shipment_group = shipment_group.sort_values(
             "planned_departure"
-        )
-
-        weather_group = weather_group.sort_values(
-            "observed_at"
         )
 
         matched_group = pd.merge_asof(
@@ -135,20 +131,20 @@ def create_dataset(shipments, weather, transport):
 
         matched_datasets.append(matched_group)
 
-    dataset = pd.concat(
-        matched_datasets,
-        ignore_index=True,
+    dataset = pd.concat(matched_datasets, ignore_index=True)
+
+    dataset["planned_departure"] = (
+        dataset["planned_departure"].dt.tz_localize(None)
     )
 
-    dataset["month"] = (
-        dataset["planned_departure"].dt.month
-    )
+    dataset["month"] = dataset["planned_departure"].dt.month
 
-    dataset = dataset[
+    return dataset[
         [
             "shipment_id",
             "facility",
             "planned_departure",
+            "observed_at",
             "transport_mode",
             "month",
             "temperature_c",
@@ -158,84 +154,11 @@ def create_dataset(shipments, weather, transport):
             "visibility_km",
             "weather_warning",
             "disruption_target",
+            "cancellation_target",
         ]
     ]
 
-    return dataset
-    dataset = shipments.merge(
-        transport[
-            [
-                "shipment_id",
-                "transport_mode",
-                "disruption_target",
-            ]
-        ],
-        on="shipment_id",
-        how="inner",
-    )
 
-    dataset = dataset.rename(
-        columns={
-            "facility_name": "facility"
-        }
-    )
-
-    dataset = dataset.sort_values(
-        ["facility", "planned_departure"]
-    )
-
-    weather = weather.rename(
-        columns={
-            "location": "facility"
-        }
-    )
-
-    weather = weather.sort_values(
-        ["facility", "observed_at"]
-    )
-
-    dataset = pd.merge_asof(
-        dataset,
-        weather[
-            [
-                "facility",
-                "observed_at",
-                "temperature_c",
-                "precipitation_mm",
-                "snowfall_cm",
-                "wind_speed_kmh",
-                "visibility_km",
-                "weather_warning",
-            ]
-        ],
-        left_on="planned_departure",
-        right_on="observed_at",
-        by="facility",
-        direction="backward",
-    )
-
-    dataset["month"] = (
-        dataset["planned_departure"].dt.month
-    )
-
-    dataset = dataset[
-        [
-            "shipment_id",
-            "facility",
-            "planned_departure",
-            "transport_mode",
-            "month",
-            "temperature_c",
-            "precipitation_mm",
-            "snowfall_cm",
-            "wind_speed_kmh",
-            "visibility_km",
-            "weather_warning",
-            "disruption_target",
-        ]
-    ]
-
-    return dataset
 
 
 def save_dataset(dataset):

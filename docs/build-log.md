@@ -633,5 +633,25 @@ Test coverage includes:
 - Commit message: `SCRUM-39 Add transportation disruption risk baseline`
 - Pushed successfully to GitHub
 
+## 2026-11-12 - Week 8: transportation dataset integration and exploratory evaluation
+
+**Who:** Aditi
+
+**Done:**
+- Updated `backend/scripts/generate_transport_data.py` to retain the shipment ID and shipment status in generated transport-condition records, allowing transport outcomes to be linked to individual shipments.
+- Updated `backend/scripts/create_transport_ml_dataset.py` to combine unique shipment records, synthetic transport outcomes, and real ECCC weather observations. Weather is matched by facility to the latest observation at or before each planned departure.
+- Used the real 2023–2025 weather dataset rather than synthetic weather. Preserved missing weather measurements as NULL.
+- Added two evaluation targets: `disruption_target` (based on disruption reason) and `cancellation_target` (based on shipment status).
+- Retained the matched `observed_at` timestamp in `data/transport_ml_dataset.csv` to make weather matching auditable.
+- Generated a dataset containing **400 unique shipments** across all five communities. All shipments matched a weather observation; the oldest matched observation was 18 hours before departure, with an average age of 12.03 hours.
+- Created `backend/scripts/evaluate_transportation_risk.py` to assess the existing rule-based weather-risk levels against the synthetic disruption and cancellation records.
+- Exploratory results: 336 low-risk, 30 moderate-risk, 2 high-risk, and 32 unknown shipments. The evaluation reported 122 disruptions and 71 cancellations.
+
+**Important evaluation limitation:**
+- Synthetic transport outcomes were generated independently of actual weather observations, using seasonal and transport-mode factors. They are not real-world weather-related disruption labels.
+- Evaluation results are descriptive pipeline checks only. They do not establish predictive accuracy or a relationship between weather risk and actual transportation disruptions. The high-risk group also contains only two shipments, too few for meaningful conclusions.
+
+**Not done yet:** Final review of Week 8 changes, regression testing, build-log completion, and Git commit/PR.
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
