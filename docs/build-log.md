@@ -564,5 +564,94 @@ everything was fine just because GitHub showed no conflicts.
 production build before assuming it's fine - GitHub showing "no conflicts" only means git could
 mechanically combine the files, not that the result is syntactically or logically correct.
 
+
+## 2026-11-12 - Week 8: real weather data loaded into database
+
+**Who:** Aditi
+
+**Done:**
+- Replaced the 43,800 synthetic records in `public.weather_observations` with 5,480 cleaned real-weather observations from Environment and Climate Change Canada (ECCC), covering 2023-01-01 to 2025-12-31 across all 5 project communities (1,096 records each).
+- Created and verified `public.weather_observations_backup_20261112` before replacement. All 43,800 original synthetic records remain preserved in the backup.
+- Updated `backend/scripts/load_weather_data.py` to load the structured real-weather CSV using the existing SQLAlchemy database connection, validate records, preserve missing measurements as NULL, and replace records within a transaction.
+- Confirmed that all 5,480 real records were inserted, no synthetic records remain in the live table, and the backup still contains 43,800 records.
+- Ran the existing weather validator against the structured dataset: **0 validation problems**.
+
+**Known limitations relevant to transportation-risk modelling:**
+- The dataset contains daily observations, not hourly weather measurements. Timestamps are recorded at midnight UTC.
+- `visibility_km` is entirely unavailable (5,480 missing values); it cannot currently be used as a model feature.
+- `snowfall_cm` is missing in 4,407 records and `wind_speed_kmh` in 2,658 records. Missing values are retained as NULL rather than treated as zero.
+- Transportation disruption labels are not established by this weather-data replacement. A transparent rule-based baseline may be more appropriate than supervised ML until labelled disruption data is available.
+
+**Not done yet:** Develop and evaluate the transportation disruption-risk baseline, including missing-data handling, scenario tests, and documentation of assumptions and limitations.
+
+## SCRUM-39 – Transportation Disruption Risk Baseline
+
+### Objective
+Develop a transparent, rule-based baseline to assess potential transportation disruption risk using historical weather observations from the five NorthMedFlow communities.
+
+### Implementation
+Created `backend/risk/transportation_features.py` with:
+
+- Weather feature preparation for temperature, precipitation, and maximum daily wind gust.
+- Missing-value handling without replacing missing observations with zero.
+- Validation of community names and plausible weather values.
+- A rule-based risk score using three provisional indicators:
+  - Extreme cold: temperature <= -30°C.
+  - Heavy precipitation: daily precipitation >= 10 mm.
+  - Strong wind gust: maximum daily gust >= 60 km/h.
+- Risk levels:
+  - 0 triggered indicators: Low.
+  - 1 triggered indicator: Moderate.
+  - 2 or more triggered indicators: High.
+  - Insufficient core weather observations with no triggered indicators: Unknown.
+
+### Data and Limitations
+- Uses historical daily ECCC weather observations.
+- The wind field represents maximum daily wind gust, not sustained wind speed.
+- Snowfall was excluded because observations are unavailable for four of the five communities.
+- Visibility and weather warnings were excluded because these fields have no usable observations.
+- Missing values are preserved rather than imputed as zero.
+- Thresholds are provisional heuristic assumptions, not validated transportation safety limits.
+- The score is an indicator, not a probability of disruption.
+- The baseline does not provide real-time, forecast-based, or route-specific risk predictions.
+- Synthetic transport-condition records were not used as ground-truth weather-disruption labels.
+
+### Testing
+Created `backend/app/tests/test_transportation_risk.py`.
+
+Test coverage includes:
+- Missing-value handling.
+- Feature preparation and data coverage.
+- Input validation.
+- High, moderate, low, and unknown risk assessments.
+
+**Result:** 20 tests passed.
+
+### Git
+- Branch: `SCRUM-39-Develop-Transportation-Disruption-Risk-Model`
+- Commit: `4d7eab1`
+- Commit message: `SCRUM-39 Add transportation disruption risk baseline`
+- Pushed successfully to GitHub
+
+## 2026-11-12 - Week 8: transportation dataset integration and exploratory evaluation
+
+**Who:** Aditi
+
+**Done:**
+- Updated `backend/scripts/generate_transport_data.py` to retain the shipment ID and shipment status in generated transport-condition records, allowing transport outcomes to be linked to individual shipments.
+- Updated `backend/scripts/create_transport_ml_dataset.py` to combine unique shipment records, synthetic transport outcomes, and real ECCC weather observations. Weather is matched by facility to the latest observation at or before each planned departure.
+- Used the real 2023–2025 weather dataset rather than synthetic weather. Preserved missing weather measurements as NULL.
+- Added two evaluation targets: `disruption_target` (based on disruption reason) and `cancellation_target` (based on shipment status).
+- Retained the matched `observed_at` timestamp in `data/transport_ml_dataset.csv` to make weather matching auditable.
+- Generated a dataset containing **400 unique shipments** across all five communities. All shipments matched a weather observation; the oldest matched observation was 18 hours before departure, with an average age of 12.03 hours.
+- Created `backend/scripts/evaluate_transportation_risk.py` to assess the existing rule-based weather-risk levels against the synthetic disruption and cancellation records.
+- Exploratory results: 336 low-risk, 30 moderate-risk, 2 high-risk, and 32 unknown shipments. The evaluation reported 122 disruptions and 71 cancellations.
+
+**Important evaluation limitation:**
+- Synthetic transport outcomes were generated independently of actual weather observations, using seasonal and transport-mode factors. They are not real-world weather-related disruption labels.
+- Evaluation results are descriptive pipeline checks only. They do not establish predictive accuracy or a relationship between weather risk and actual transportation disruptions. The high-risk group also contains only two shipments, too few for meaningful conclusions.
+
+**Not done yet:** Final review of Week 8 changes, regression testing, build-log completion, and Git commit/PR.
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
