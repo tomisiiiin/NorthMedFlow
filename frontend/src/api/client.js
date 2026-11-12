@@ -106,3 +106,7 @@ export function fetchForecast(facilityId, productId) {
 export function fetchStockoutRisk(facilityId, productId) {
   return postJson('/ml/risk', { facility_id: facilityId, product_id: productId })
 }
+
+export function fetchTransportRisk(facilityId) {
+  return postJson('/ml/transport-risk', { facility_id: facilityId })
+}

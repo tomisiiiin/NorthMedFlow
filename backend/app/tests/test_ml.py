@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.database import get_db
 from app.main import app
-from app.models import Facility, Inventory, MedicalProduct, Shipment, ShipmentItem, UsageRecord
+from app.models import Facility, Inventory, MedicalProduct, Shipment, ShipmentItem, UsageRecord, WeatherObservation
 from risk.predictor import reset_classifier_cache
 
 
@@ -156,6 +156,53 @@ class TestStockoutRiskEndpoint:
             "/ml/risk",
             json={"facility_id": str(facility.id), "product_id": str(product.id)},
         )
+
+        assert response.status_code == 404
+
+
+class TestTransportRiskEndpoint:
+    def test_returns_a_risk_level_from_the_latest_real_observation(self, client, db_session):
+        facility, _product = seed_facility_and_product(db_session)
+        db_session.add_all([
+            WeatherObservation(
+                location="Iqaluit",
+                observed_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                temperature_c=-10.0,
+                precipitation_mm=0.0,
+                wind_speed_kmh=15.0,
+                source="test",
+            ),
+            # Latest observation - this is the one that should be used.
+            WeatherObservation(
+                location="Iqaluit",
+                observed_at=datetime(2026, 1, 2, tzinfo=timezone.utc),
+                temperature_c=-35.0,
+                precipitation_mm=0.0,
+                wind_speed_kmh=15.0,
+                source="test",
+            ),
+        ])
+        db_session.commit()
+
+        response = client.post("/ml/transport-risk", json={"facility_id": str(facility.id)})
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["community"] == "Iqaluit"
+        assert body["risk_level"] == "moderate"
+        assert body["triggered_factors"] == ["extreme_cold"]
+
+    def test_404_when_no_weather_data_for_the_community(self, client, db_session):
+        facility, _product = seed_facility_and_product(db_session)
+        db_session.commit()
+        # Deliberately no WeatherObservation added.
+
+        response = client.post("/ml/transport-risk", json={"facility_id": str(facility.id)})
+
+        assert response.status_code == 404
+
+    def test_404_for_an_unknown_facility(self, client):
+        response = client.post("/ml/transport-risk", json={"facility_id": str(uuid.uuid4())})
 
         assert response.status_code == 404
 

@@ -1,5 +1,5 @@
 """
-Live predictions for the two ML models wired into the API (Week 8).
+Live predictions for the three ML models wired into the API (Week 8-9).
 
 Forecasting needs no training at all - Moving Average just needs the
 most recent real usage history, computed fresh on every call.
@@ -11,16 +11,22 @@ stale against the live database, it's trained once per backend process
 (first request that needs it) and cached in memory for the rest of the
 process's life. Restarting the server (e.g. after new usage/inventory
 data lands) picks up fresh data automatically.
+
+Transportation-disruption risk (SCRUM-39/42) is a transparent rule-based
+assessment, not a trained model, so there's nothing to cache - it just
+reads the most recent real weather observation for the facility's
+community and runs it through risk/transportation_features.py.
 """
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Facility, MedicalProduct
+from app.models import Facility, MedicalProduct, WeatherObservation
 from forecasting.baselines import moving_average_forecast
 from .dataset import build_dataset_rows, load_delivery_times, load_snapshots, load_usage_series
 from .features import FEATURE_COLUMNS, MIN_HISTORY_DAYS, compute_usage_statistics, to_feature_dict, CRITICALITY_RANK, DEFAULT_CRITICALITY_RANK
 from .models import train_xgboost_classifier
+from .transportation_features import assess_transportation_risk, build_feature_row
 
 _cached_classifier = None
 
@@ -123,4 +129,44 @@ def predict_stockout_risk(db: Session, facility_id, product_id) -> dict:
         "at_risk": at_risk,
         "probability": probability,
         "model": "XGBoost",
+    }
+
+
+def predict_transportation_risk(db: Session, facility_id) -> dict:
+    """Weather-based transportation-disruption-risk assessment for a facility's community, from the latest real observation."""
+    facility = db.get(Facility, facility_id)
+    if facility is None:
+        raise PredictionNotAvailable("Unknown facility.")
+
+    observation = db.execute(
+        select(WeatherObservation)
+        .where(WeatherObservation.location == facility.community)
+        .order_by(WeatherObservation.observed_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+
+    if observation is None:
+        raise PredictionNotAvailable(
+            f"No weather data available for {facility.community}."
+        )
+
+    features = build_feature_row({
+        "location": observation.location,
+        "observed_at": observation.observed_at,
+        "temperature_c": observation.temperature_c,
+        "precipitation_mm": observation.precipitation_mm,
+        "wind_speed_kmh": observation.wind_speed_kmh,
+    })
+    result = assess_transportation_risk(features)
+
+    return {
+        "facility_id": str(facility_id),
+        "community": facility.community,
+        "observed_at": str(observation.observed_at),
+        "risk_level": result.risk_level,
+        "risk_score": result.risk_score,
+        "triggered_factors": list(result.triggered_factors),
+        "missing_fields": list(result.missing_fields),
+        "data_coverage": result.data_coverage,
+        "explanation": result.explanation,
     }

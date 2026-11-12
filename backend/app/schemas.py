@@ -169,3 +169,19 @@ class StockoutRiskResponse(BaseModel):
     at_risk: bool
     probability: float
     model: str
+
+
+class TransportRiskRequest(BaseModel):
+    facility_id: UUID
+
+
+class TransportationRiskResponse(BaseModel):
+    facility_id: UUID
+    community: str
+    observed_at: str
+    risk_level: Literal["low", "moderate", "high", "unknown"]
+    risk_score: int
+    triggered_factors: list[str]
+    missing_fields: list[str]
+    data_coverage: float
+    explanation: str
