@@ -24,7 +24,13 @@ from app.database import Base
 
 class Facility(Base):
     __tablename__ = "facilities"
-    __table_args__ = {"schema": "public"}
+    __table_args__ = (
+        CheckConstraint(
+            "weekly_shipment_capacity_kg IS NULL OR weekly_shipment_capacity_kg > 0",
+            name="facilities_capacity_positive",
+        ),
+        {"schema": "public"},
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
@@ -36,6 +42,16 @@ class Facility(Base):
     province_territory: Mapped[str] = mapped_column(Text, nullable=False)
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
+    # Optimization input (SCRUM-45). Synthetic until capacity_is_synthetic is
+    # false. Nullable: a facility without a capacity is reported by the
+    # optimizer as missing an input instead of being given a silent default.
+    weekly_shipment_capacity_kg: Mapped[float | None] = mapped_column(Float)
+    capacity_is_synthetic: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
+    )
     created_at: Mapped[object] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -49,6 +65,10 @@ class MedicalProduct(Base):
         CheckConstraint(
             "criticality IN ('vital', 'essential', 'non_essential')",
             name="medical_products_criticality_check",
+        ),
+        CheckConstraint(
+            "unit_weight_kg > 0",
+            name="medical_products_unit_weight_positive",
         ),
         {"schema": "public"},
     )
@@ -67,6 +87,20 @@ class MedicalProduct(Base):
         server_default=text("'essential'"),
     )
     unit: Mapped[str] = mapped_column(Text, nullable=False)
+    # Optimization input (SCRUM-45): shipping weight of one stocked unit.
+    # Synthetic until unit_weight_is_synthetic is false.
+    unit_weight_kg: Mapped[float] = mapped_column(
+        Float,
+        nullable=False,
+        default=1.0,
+        server_default=text("1.0"),
+    )
+    unit_weight_is_synthetic: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
+    )
     created_at: Mapped[object] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
