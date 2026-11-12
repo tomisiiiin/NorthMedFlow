@@ -470,6 +470,58 @@ generated once) before she can log in once this merges.
 
 ---
 
+## 2026-11-11 - Design/V&V self-audit: duplicated `buffer_days <= 0` threshold
+
+**Who:** Tomisin (solo session)
+
+**Context:** With course content loaded for ENGI 9874 (Design and Specification) and ENGI 9839
+(Verification and Validation), did a self-audit of the codebase against what those courses
+actually grade on - not "does it run," but whether we followed real software engineering
+discipline (relevant since graders will assume AI involvement either way; the differentiator is
+process). ENGI 9839's contracts-based-testing lecture makes the relevant principle explicit:
+Design by Contract exists specifically to avoid the same condition being re-checked
+independently in multiple places ("defensive programming... redundant checks... maintenance
+becomes difficult" vs. a single place owning the rule). That's a Design and Specification
+concern too - single source of truth / DRY.
+
+**Finding:** the rule "stock runs out before the next delivery" (`buffer_days <= 0`) was
+independently re-implemented in four places instead of being defined once and reused:
+1. `backend/app/scoring.py` - the original rule-based V1 formula (source of truth for the
+   backend).
+2. `backend/risk/features.py` - `at_risk = 1 if buffer_days <= 0 else 0`, a separate literal
+   when building the stockout-risk training labels.
+3. `frontend/src/lib/supplyStatus.js` - `getItemStatus`'s own `buffer <= 0` check (already the
+   intended single source of truth for the frontend, criticality-aware).
+4. `frontend/src/views/DashboardView.jsx` - a local `describeBuffer()` helper with its own
+   `buffer <= 0` check, used only to decide "days short" vs. "days to spare" wording, duplicating
+   the same condition a fourth time in the same codebase even though this file already imports
+   the shared helpers for everything else (status colour, filtering).
+
+Items 1-2 are a backend/ML-pipeline duplication (same rule, two codebases/layers) that's
+lower-risk to fully unify right now without touching Milestone 4 ML work already in review;
+flagged for a follow-up ticket rather than rewritten under this fix. Item 4 was the one with
+the clearest, safest fix: `DashboardView.jsx` already depends on `supplyStatus.js` for the exact
+same number, so there was no reason for it to keep its own copy of the sign check.
+
+**Done:**
+- Moved `describeBuffer()` out of `DashboardView.jsx` and into `frontend/src/lib/supplyStatus.js`
+  (exported, documented as sharing the `buffer <= 0` reading with `getItemStatus` so every view
+  describes the same number the same way). `DashboardView.jsx` now imports it instead of defining
+  its own copy.
+- No behavior change - same wording, same thresholds. 23 existing tests
+  (`DashboardView.test.jsx` + `supplyStatus.test.js`) pass unchanged, confirming the move was a
+  pure refactor.
+- Branched as `fix/dashboard-buffer-days-duplication` off `main` (no Jira ticket - this came out
+  of a self-audit, not a planned scrum item, and inserting one would disturb Aditi's continuous
+  ticket numbering through Milestone 6, same reasoning as the earlier admin-auth and
+  feature-pipeline-tests branches).
+
+**Not done yet (carries to next session):** backend duplication (items 1-2 above) - unifying
+`risk/features.py`'s label derivation to import the threshold from `scoring.py` instead of
+re-stating it, without disturbing the already-in-review ML work on that branch.
+
+---
+
 ## 2026-11-06 to 11-07 - Merged SCRUM-33/34, found and fixed a merge-broken Dashboard
 
 **Who:** Tomisin (solo session), Aditi (PR #18/#19 author)

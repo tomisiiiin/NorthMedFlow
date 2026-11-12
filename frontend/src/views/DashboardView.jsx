@@ -16,18 +16,13 @@ import {
   STATUS_ORDER,
   buildCommunitySummaries,
   countStatuses,
+  describeBuffer,
   formatDays,
   getBufferDays,
   getItemStatus,
 } from '../lib/supplyStatus'
 
 const TABLE_PREVIEW_ROWS = 15
-
-function describeBuffer(buffer) {
-  if (buffer == null) return null
-  if (buffer <= 0) return `${Math.abs(buffer).toFixed(1)} days short`
-  return `${buffer.toFixed(1)} days to spare`
-}
 
 function headline(summaries) {
   const total = summaries.length
