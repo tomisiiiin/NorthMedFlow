@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchCommunities, fetchForecast, fetchPriorities, fetchStockoutRisk } from '../api/client'
+import { fetchCommunities, fetchPriorities } from '../api/client'
+import { MlPredictionPanel } from '../components/MlPredictions'
 import PageHeader from '../components/PageHeader'
 import { StatusDot, StatusPill } from '../components/StatusBadge'
 import {
@@ -218,64 +219,6 @@ function RiskScatter({ items }) {
         )}
       </div>
     </div>
-  )
-}
-
-/**
- * Live ML predictions for one facility/product pair - fetched on demand
- * when a row is expanded, not for all items up front (99 pairs x 2 calls
- * each would be wasteful for something most of the list is never opened).
- */
-function MlPredictionPanel({ facilityId, productId }) {
-  const [state, setState] = useState({ status: 'loading', forecast: null, risk: null, error: null })
-
-  useEffect(() => {
-    let cancelled = false
-    setState({ status: 'loading', forecast: null, risk: null, error: null })
-
-    Promise.all([fetchForecast(facilityId, productId), fetchStockoutRisk(facilityId, productId)])
-      .then(([forecast, risk]) => {
-        if (!cancelled) setState({ status: 'ready', forecast, risk, error: null })
-      })
-      .catch((err) => {
-        if (!cancelled) setState({ status: 'error', forecast: null, risk: null, error: err.message })
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [facilityId, productId])
-
-  if (state.status === 'loading') {
-    return <p className="px-5 py-3 text-xs text-ink-soft">Loading ML predictions...</p>
-  }
-
-  if (state.status === 'error') {
-    return (
-      <p className="px-5 py-3 text-xs text-critical">
-        Could not load ML predictions: {state.error}
-      </p>
-    )
-  }
-
-  return (
-    <dl className="grid grid-cols-2 gap-3 border-t border-line bg-paper px-5 py-3 text-xs">
-      <div>
-        <dt className="font-sans text-ink-soft">Forecast ({state.forecast.model})</dt>
-        <dd className="figures mt-0.5 text-sm font-semibold">
-          {state.forecast.predicted_daily_usage.toFixed(1)} units/day
-        </dd>
-      </div>
-      <div>
-        <dt className="font-sans text-ink-soft">Stockout risk ({state.risk.model})</dt>
-        <dd className="mt-0.5 text-sm font-semibold">
-          {state.risk.at_risk ? 'At risk' : 'Not at risk'}{' '}
-          <span className="figures text-ink-soft">
-            ({(state.risk.probability * 100).toFixed(0)}%)
-          </span>
-        </dd>
-      </div>
-    </dl>
   )
 }
 

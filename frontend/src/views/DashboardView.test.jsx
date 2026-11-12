@@ -7,6 +7,9 @@ import {
   fetchSupplies,
   fetchInventory,
   fetchPriorities,
+  fetchForecast,
+  fetchStockoutRisk,
+  fetchTransportRisk,
 } from '../api/client'
 
 vi.mock('../api/client', () => ({
@@ -14,6 +17,14 @@ vi.mock('../api/client', () => ({
   fetchSupplies: vi.fn(),
   fetchInventory: vi.fn(),
   fetchPriorities: vi.fn(),
+  // The Dashboard now also renders live ML predictions (ship-first item)
+  // and a per-community transport-risk badge. These aren't the subject of
+  // the tests below, so each gets a harmless resolved default here (not
+  // in beforeEach - clearAllMocks only clears call history, not these
+  // implementations, so every test gets one without having to set it up).
+  fetchForecast: vi.fn().mockResolvedValue({ predicted_daily_usage: 5, model: 'Moving Average (7-day)' }),
+  fetchStockoutRisk: vi.fn().mockResolvedValue({ at_risk: false, probability: 0.1, model: 'XGBoost' }),
+  fetchTransportRisk: vi.fn().mockResolvedValue({ risk_level: 'low', explanation: 'No adverse weather indicators.' }),
 }))
 
 // react-globe.gl needs real WebGL, which jsdom can't provide - see
@@ -251,5 +262,36 @@ describe('DashboardView', () => {
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(screen.getByTestId('mock-globe')).toBeInTheDocument()
+  })
+
+  it('shows a live ML forecast and risk prediction in the "ship first" callout', async () => {
+    mockApi({
+      communities: [{ id: 1 }],
+      priorities: [priority({ priority_rank: 1 })],
+    })
+    fetchForecast.mockResolvedValue({ predicted_daily_usage: 7.2, model: 'Moving Average (7-day)' })
+    fetchStockoutRisk.mockResolvedValue({ at_risk: true, probability: 0.82, model: 'XGBoost' })
+
+    render(<DashboardView />)
+
+    const callout = await screen.findByRole('region', { name: 'Ship first' })
+    expect(await within(callout).findByText('7.2 units/day')).toBeInTheDocument()
+    expect(within(callout).getByText('At risk')).toBeInTheDocument()
+    expect(fetchForecast).toHaveBeenCalledWith(1, 1)
+    expect(fetchStockoutRisk).toHaveBeenCalledWith(1, 1)
+  })
+
+  it('shows a transport-risk badge for each community', async () => {
+    mockApi({
+      communities: [{ id: 'a', community: 'Iqaluit', province_territory: 'Nunavut' }],
+      priorities: [priority({ facility_id: 'a', community: 'Iqaluit' })],
+    })
+    fetchTransportRisk.mockResolvedValue({ risk_level: 'high', explanation: 'Multiple adverse weather indicators were observed.' })
+
+    render(<DashboardView />)
+
+    const roster = await screen.findByRole('region', { name: 'Communities' })
+    expect(await within(roster).findByText('Transport: High')).toBeInTheDocument()
+    expect(fetchTransportRisk).toHaveBeenCalledWith('a')
   })
 })
