@@ -138,6 +138,7 @@ def generate_transport_conditions(shipment_rows):
         transport_rows.append(
             {
                 "shipment_id": shipment["shipment_id"],
+                "shipment_status": shipment["status"],
                 "transport_mode": transport_mode,
                 "route": route,
                 "scheduled_departure": (
@@ -166,6 +167,7 @@ def save_transport_data(rows):
 
     fieldnames = [
         "shipment_id",
+        "shipment_status",
         "transport_mode",
         "route",
         "scheduled_departure",

@@ -470,6 +470,58 @@ generated once) before she can log in once this merges.
 
 ---
 
+## 2026-11-11 - Design/V&V self-audit: duplicated `buffer_days <= 0` threshold
+
+**Who:** Tomisin (solo session)
+
+**Context:** With course content loaded for ENGI 9874 (Design and Specification) and ENGI 9839
+(Verification and Validation), did a self-audit of the codebase against what those courses
+actually grade on - not "does it run," but whether we followed real software engineering
+discipline (relevant since graders will assume AI involvement either way; the differentiator is
+process). ENGI 9839's contracts-based-testing lecture makes the relevant principle explicit:
+Design by Contract exists specifically to avoid the same condition being re-checked
+independently in multiple places ("defensive programming... redundant checks... maintenance
+becomes difficult" vs. a single place owning the rule). That's a Design and Specification
+concern too - single source of truth / DRY.
+
+**Finding:** the rule "stock runs out before the next delivery" (`buffer_days <= 0`) was
+independently re-implemented in four places instead of being defined once and reused:
+1. `backend/app/scoring.py` - the original rule-based V1 formula (source of truth for the
+   backend).
+2. `backend/risk/features.py` - `at_risk = 1 if buffer_days <= 0 else 0`, a separate literal
+   when building the stockout-risk training labels.
+3. `frontend/src/lib/supplyStatus.js` - `getItemStatus`'s own `buffer <= 0` check (already the
+   intended single source of truth for the frontend, criticality-aware).
+4. `frontend/src/views/DashboardView.jsx` - a local `describeBuffer()` helper with its own
+   `buffer <= 0` check, used only to decide "days short" vs. "days to spare" wording, duplicating
+   the same condition a fourth time in the same codebase even though this file already imports
+   the shared helpers for everything else (status colour, filtering).
+
+Items 1-2 are a backend/ML-pipeline duplication (same rule, two codebases/layers) that's
+lower-risk to fully unify right now without touching Milestone 4 ML work already in review;
+flagged for a follow-up ticket rather than rewritten under this fix. Item 4 was the one with
+the clearest, safest fix: `DashboardView.jsx` already depends on `supplyStatus.js` for the exact
+same number, so there was no reason for it to keep its own copy of the sign check.
+
+**Done:**
+- Moved `describeBuffer()` out of `DashboardView.jsx` and into `frontend/src/lib/supplyStatus.js`
+  (exported, documented as sharing the `buffer <= 0` reading with `getItemStatus` so every view
+  describes the same number the same way). `DashboardView.jsx` now imports it instead of defining
+  its own copy.
+- No behavior change - same wording, same thresholds. 23 existing tests
+  (`DashboardView.test.jsx` + `supplyStatus.test.js`) pass unchanged, confirming the move was a
+  pure refactor.
+- Branched as `fix/dashboard-buffer-days-duplication` off `main` (no Jira ticket - this came out
+  of a self-audit, not a planned scrum item, and inserting one would disturb Aditi's continuous
+  ticket numbering through Milestone 6, same reasoning as the earlier admin-auth and
+  feature-pipeline-tests branches).
+
+**Not done yet (carries to next session):** backend duplication (items 1-2 above) - unifying
+`risk/features.py`'s label derivation to import the threshold from `scoring.py` instead of
+re-stating it, without disturbing the already-in-review ML work on that branch.
+
+---
+
 ## 2026-11-06 to 11-07 - Merged SCRUM-33/34, found and fixed a merge-broken Dashboard
 
 **Who:** Tomisin (solo session), Aditi (PR #18/#19 author)
@@ -511,6 +563,95 @@ everything was fine just because GitHub showed no conflicts.
 **Lesson:** after merging a PR (yours or a partner's), always run the full test suite and a
 production build before assuming it's fine - GitHub showing "no conflicts" only means git could
 mechanically combine the files, not that the result is syntactically or logically correct.
+
+
+## 2026-11-12 - Week 8: real weather data loaded into database
+
+**Who:** Aditi
+
+**Done:**
+- Replaced the 43,800 synthetic records in `public.weather_observations` with 5,480 cleaned real-weather observations from Environment and Climate Change Canada (ECCC), covering 2023-01-01 to 2025-12-31 across all 5 project communities (1,096 records each).
+- Created and verified `public.weather_observations_backup_20261112` before replacement. All 43,800 original synthetic records remain preserved in the backup.
+- Updated `backend/scripts/load_weather_data.py` to load the structured real-weather CSV using the existing SQLAlchemy database connection, validate records, preserve missing measurements as NULL, and replace records within a transaction.
+- Confirmed that all 5,480 real records were inserted, no synthetic records remain in the live table, and the backup still contains 43,800 records.
+- Ran the existing weather validator against the structured dataset: **0 validation problems**.
+
+**Known limitations relevant to transportation-risk modelling:**
+- The dataset contains daily observations, not hourly weather measurements. Timestamps are recorded at midnight UTC.
+- `visibility_km` is entirely unavailable (5,480 missing values); it cannot currently be used as a model feature.
+- `snowfall_cm` is missing in 4,407 records and `wind_speed_kmh` in 2,658 records. Missing values are retained as NULL rather than treated as zero.
+- Transportation disruption labels are not established by this weather-data replacement. A transparent rule-based baseline may be more appropriate than supervised ML until labelled disruption data is available.
+
+**Not done yet:** Develop and evaluate the transportation disruption-risk baseline, including missing-data handling, scenario tests, and documentation of assumptions and limitations.
+
+## SCRUM-39 – Transportation Disruption Risk Baseline
+
+### Objective
+Develop a transparent, rule-based baseline to assess potential transportation disruption risk using historical weather observations from the five NorthMedFlow communities.
+
+### Implementation
+Created `backend/risk/transportation_features.py` with:
+
+- Weather feature preparation for temperature, precipitation, and maximum daily wind gust.
+- Missing-value handling without replacing missing observations with zero.
+- Validation of community names and plausible weather values.
+- A rule-based risk score using three provisional indicators:
+  - Extreme cold: temperature <= -30°C.
+  - Heavy precipitation: daily precipitation >= 10 mm.
+  - Strong wind gust: maximum daily gust >= 60 km/h.
+- Risk levels:
+  - 0 triggered indicators: Low.
+  - 1 triggered indicator: Moderate.
+  - 2 or more triggered indicators: High.
+  - Insufficient core weather observations with no triggered indicators: Unknown.
+
+### Data and Limitations
+- Uses historical daily ECCC weather observations.
+- The wind field represents maximum daily wind gust, not sustained wind speed.
+- Snowfall was excluded because observations are unavailable for four of the five communities.
+- Visibility and weather warnings were excluded because these fields have no usable observations.
+- Missing values are preserved rather than imputed as zero.
+- Thresholds are provisional heuristic assumptions, not validated transportation safety limits.
+- The score is an indicator, not a probability of disruption.
+- The baseline does not provide real-time, forecast-based, or route-specific risk predictions.
+- Synthetic transport-condition records were not used as ground-truth weather-disruption labels.
+
+### Testing
+Created `backend/app/tests/test_transportation_risk.py`.
+
+Test coverage includes:
+- Missing-value handling.
+- Feature preparation and data coverage.
+- Input validation.
+- High, moderate, low, and unknown risk assessments.
+
+**Result:** 20 tests passed.
+
+### Git
+- Branch: `SCRUM-39-Develop-Transportation-Disruption-Risk-Model`
+- Commit: `4d7eab1`
+- Commit message: `SCRUM-39 Add transportation disruption risk baseline`
+- Pushed successfully to GitHub
+
+## 2026-11-12 - Week 8: transportation dataset integration and exploratory evaluation
+
+**Who:** Aditi
+
+**Done:**
+- Updated `backend/scripts/generate_transport_data.py` to retain the shipment ID and shipment status in generated transport-condition records, allowing transport outcomes to be linked to individual shipments.
+- Updated `backend/scripts/create_transport_ml_dataset.py` to combine unique shipment records, synthetic transport outcomes, and real ECCC weather observations. Weather is matched by facility to the latest observation at or before each planned departure.
+- Used the real 2023–2025 weather dataset rather than synthetic weather. Preserved missing weather measurements as NULL.
+- Added two evaluation targets: `disruption_target` (based on disruption reason) and `cancellation_target` (based on shipment status).
+- Retained the matched `observed_at` timestamp in `data/transport_ml_dataset.csv` to make weather matching auditable.
+- Generated a dataset containing **400 unique shipments** across all five communities. All shipments matched a weather observation; the oldest matched observation was 18 hours before departure, with an average age of 12.03 hours.
+- Created `backend/scripts/evaluate_transportation_risk.py` to assess the existing rule-based weather-risk levels against the synthetic disruption and cancellation records.
+- Exploratory results: 336 low-risk, 30 moderate-risk, 2 high-risk, and 32 unknown shipments. The evaluation reported 122 disruptions and 71 cancellations.
+
+**Important evaluation limitation:**
+- Synthetic transport outcomes were generated independently of actual weather observations, using seasonal and transport-mode factors. They are not real-world weather-related disruption labels.
+- Evaluation results are descriptive pipeline checks only. They do not establish predictive accuracy or a relationship between weather risk and actual transportation disruptions. The high-risk group also contains only two shipments, too few for meaningful conclusions.
+
+**Not done yet:** Final review of Week 8 changes, regression testing, build-log completion, and Git commit/PR.
 
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->

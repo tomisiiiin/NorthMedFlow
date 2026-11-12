@@ -146,6 +146,57 @@ def test_missing_rate_under_threshold_is_not_flagged():
     assert problems == []
 
 
+def test_a_missing_value_loaded_via_pandas_is_not_flagged_as_implausible():
+    """
+    Regression test for a real bug found while re-validating the real ECCC
+    data for Week 7: pandas represents a missing numeric cell as
+    float('nan'), not None or "" - the original `raw in (None, "")` skip
+    checks didn't catch NaN, so every genuinely-missing temperature_c
+    reading was failing the plausible-range check and being reported as
+    "Implausible temperature_c=nan" instead of being recognized as
+    missing. The hand-written rows elsewhere in this file use "" for
+    missing values, and the real-file test below used csv.DictReader
+    (also gives "" for empty cells) - neither exercised the actual bug,
+    which only showed up once real pandas-loaded data was checked.
+    """
+    import io
+
+    import pandas as pd
+
+    # Deliberately goes through pd.read_csv, not the plain DataFrame
+    # constructor - an empty string only becomes NaN when parsed from
+    # actual CSV text (which is how this data is really loaded);
+    # pd.DataFrame([{"temperature_c": ""}]) keeps it as the literal
+    # string "" and would not reproduce the bug. 20 rows with only 1
+    # missing (5%), same as test_missing_rate_under_threshold_is_not_flagged,
+    # so the missing-rate check doesn't also trip and muddy this test -
+    # this one is specifically about the range check, not the rate check.
+    rows_data = [
+        make_row(
+            observed_at=f"2025-01-{i + 1:02d}T00:00:00Z",
+            temperature_c="" if i == 0 else "-20.0",
+        )
+        for i in range(20)
+    ]
+    header = ",".join(rows_data[0].keys())
+    lines = [",".join(row.values()) for row in rows_data]
+    csv_text = header + "\n" + "\n".join(lines) + "\n"
+    df = pd.read_csv(io.StringIO(csv_text))
+    rows = df.to_dict("records")
+
+    # Confirm the test setup actually reproduces the real failure mode
+    # before asserting the fix - pandas turns "" read into an empty-string
+    # column into NaN, not the literal string "".
+    import math
+
+    assert isinstance(rows[0]["temperature_c"], float)
+    assert math.isnan(rows[0]["temperature_c"])
+
+    problems = validate_weather_rows(rows)
+
+    assert problems == []
+
+
 def test_real_pulled_data_passes_validation_if_present():
     """
     Checks the actual file produced by pull_real_weather_data.py, if it

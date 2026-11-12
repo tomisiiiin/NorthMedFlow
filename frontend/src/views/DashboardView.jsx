@@ -6,6 +6,7 @@ import {
   fetchPriorities,
 } from '../api/client'
 import CanadaMap from '../components/map/CanadaMap'
+import GlobeMapModal from '../components/map/GlobeMapModal'
 import CoverageGauge from '../components/CoverageGauge'
 import PageHeader from '../components/PageHeader'
 import { StatusBar, StatusDot, StatusPill } from '../components/StatusBadge'
@@ -15,18 +16,13 @@ import {
   STATUS_ORDER,
   buildCommunitySummaries,
   countStatuses,
+  describeBuffer,
   formatDays,
   getBufferDays,
   getItemStatus,
 } from '../lib/supplyStatus'
 
 const TABLE_PREVIEW_ROWS = 15
-
-function describeBuffer(buffer) {
-  if (buffer == null) return null
-  if (buffer <= 0) return `${Math.abs(buffer).toFixed(1)} days short`
-  return `${buffer.toFixed(1)} days to spare`
-}
 
 function headline(summaries) {
   const total = summaries.length
@@ -290,6 +286,7 @@ function DashboardView() {
   const [selectedId, setSelectedId] = useState(null)
   const [statusFilter, setStatusFilter] = useState('all')
   const [showAll, setShowAll] = useState(false)
+  const [isGlobeOpen, setIsGlobeOpen] = useState(false)
 
   const load = useCallback(() => {
     return Promise.all([
@@ -408,8 +405,15 @@ function DashboardView() {
       <div className="grid gap-4 lg:grid-cols-12">
         <section
           aria-label="Community map"
-          className="overflow-hidden rounded-lg border border-line bg-panel lg:col-span-8"
+          className="relative overflow-hidden rounded-lg border border-line bg-panel lg:col-span-8"
         >
+          <button
+            type="button"
+            onClick={() => setIsGlobeOpen(true)}
+            className="absolute right-3 top-3 z-10 rounded-full bg-panel/90 px-3 py-1.5 text-xs font-semibold text-ink shadow-md hover:bg-panel"
+          >
+            Expand to interactive globe
+          </button>
           <CanadaMap
             communities={summaries}
             selectedId={selectedId}
@@ -507,6 +511,10 @@ function DashboardView() {
           </>
         )}
       </section>
+
+      {isGlobeOpen && (
+        <GlobeMapModal summaries={summaries} onClose={() => setIsGlobeOpen(false)} />
+      )}
     </div>
   )
 }
