@@ -564,5 +564,25 @@ everything was fine just because GitHub showed no conflicts.
 production build before assuming it's fine - GitHub showing "no conflicts" only means git could
 mechanically combine the files, not that the result is syntactically or logically correct.
 
+
+## 2026-11-12 - Week 8: real weather data loaded into database
+
+**Who:** Aditi
+
+**Done:**
+- Replaced the 43,800 synthetic records in `public.weather_observations` with 5,480 cleaned real-weather observations from Environment and Climate Change Canada (ECCC), covering 2023-01-01 to 2025-12-31 across all 5 project communities (1,096 records each).
+- Created and verified `public.weather_observations_backup_20261112` before replacement. All 43,800 original synthetic records remain preserved in the backup.
+- Updated `backend/scripts/load_weather_data.py` to load the structured real-weather CSV using the existing SQLAlchemy database connection, validate records, preserve missing measurements as NULL, and replace records within a transaction.
+- Confirmed that all 5,480 real records were inserted, no synthetic records remain in the live table, and the backup still contains 43,800 records.
+- Ran the existing weather validator against the structured dataset: **0 validation problems**.
+
+**Known limitations relevant to transportation-risk modelling:**
+- The dataset contains daily observations, not hourly weather measurements. Timestamps are recorded at midnight UTC.
+- `visibility_km` is entirely unavailable (5,480 missing values); it cannot currently be used as a model feature.
+- `snowfall_cm` is missing in 4,407 records and `wind_speed_kmh` in 2,658 records. Missing values are retained as NULL rather than treated as zero.
+- Transportation disruption labels are not established by this weather-data replacement. A transparent rule-based baseline may be more appropriate than supervised ML until labelled disruption data is available.
+
+**Not done yet:** Develop and evaluate the transportation disruption-risk baseline, including missing-data handling, scenario tests, and documentation of assumptions and limitations.
+
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
