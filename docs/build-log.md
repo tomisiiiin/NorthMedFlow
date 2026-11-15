@@ -1209,6 +1209,30 @@ Not done yet: team review of the formulation (checklist in section 14 of the doc
 Supabase; SCRUM-46 implements the solver (pin `pulp==2.9.0` - PuLP 4.x changed its variable API).
 ---
 
+## 2026-11-12 - SCRUM-46: first working optimization solver
+
+**Who:** Aditi
+
+**Done:**
+- Implemented the SCRUM-45 formulation in `backend/optimization/solver.py` with PuLP + CBC: four locked stages
+  (vital, essential, non-essential worst-case stockout, then safety stock), capacity per facility, optional shared
+  fleet capacity, and no shipping beyond the target.
+- Added a hand-checkable sample (`optimization/sample_data.py`: 2 facilities, 3 products, one facility with tight
+  capacity) and `scripts/run_sample_optimization.py`. The solver reproduces the hand calculation exactly
+  (Facility A: 27 IV bags, 0 gloves, 1 bandage pack in 29.9 of 30 kg).
+- Invalid inputs (negative capacity or stock, NaN, unknown criticality, probability outside 0-1, unknown facility,
+  duplicates) raise `OptimizationInputError` with a clear message; missing values use the documented fallbacks
+  and are reported in the result.
+- 35 tests in `app/tests/test_optimization.py`, including the SCRUM-45 worked example and the ML risk-weight
+  ablation. Mutation-checked: reversing the tier order fails 4 tests, ignoring the risk weight fails 2.
+- `pulp==2.9.0` added to `requirements.txt` (PuLP 4.x changed its variable API); backend README updated.
+
+**Not done yet:** SCRUM-48 connects the solver to live forecasts, the stockout classifier and transport risk, and
+adds `POST /optimize`.
+
+---
+
+
 
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
