@@ -22,6 +22,7 @@ from app.routers import (
     supplies,
     inventory,
     ml,
+    optimization,
     transport_conditions,
     priorities,
 )
@@ -90,6 +91,13 @@ app.include_router(
     ml.router,
     prefix="/ml",
     tags=["ML"],
+    dependencies=admin_only,
+)
+
+app.include_router(
+    optimization.router,
+    prefix="/optimize",
+    tags=["Optimization"],
     dependencies=admin_only,
 )
 

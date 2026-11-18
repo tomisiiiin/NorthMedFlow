@@ -169,3 +169,38 @@ class StockoutRiskResponse(BaseModel):
     at_risk: bool
     probability: float
     model: str
+
+
+class OptimizeRequest(BaseModel):
+    review_period_days: float | None = Field(default=None, ge=0)
+    alpha: float | None = Field(default=None, ge=0)
+    fleet_capacity_kg: float | None = Field(default=None, ge=0)
+
+
+class AllocationResponse(BaseModel):
+    facility_id: UUID
+    product_id: UUID
+    criticality: str
+    quantity: int
+    weight_kg: float
+    coverage_days: float
+    protection_target: float
+    full_target: float
+    stockout_days_before: float
+    stockout_days_after: float
+    below_target_days_after: float
+    stockout_probability_used: float
+
+
+class ExcludedPairResponse(BaseModel):
+    facility_id: UUID
+    product_id: UUID | None
+    reason: str
+
+
+class OptimizeResponse(BaseModel):
+    status: str
+    allocations: list[AllocationResponse]
+    capacity_used_kg: dict[str, float]
+    excluded: list[ExcludedPairResponse]
+    notes: list[str]

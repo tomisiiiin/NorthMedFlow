@@ -1232,6 +1232,45 @@ adds `POST /optimize`.
 
 ---
 
+## 2026-11-16 - SCRUM-48: wire the optimizer to live data, add POST /optimize
+
+**Who:** Tomisin
+
+**Done:**
+- Added `backend/optimization/inputs.py`, building `FacilityInput`/`SupplyInput` lists straight from the live
+  database per the Inputs table in `docs/optimization-formulation.md` section 3:
+  - demand `d(f,p)`: 7-day moving average (`forecasting/baselines.py`), falling back to the all-time average
+    under 7 days of history; a pair with no usage at all is excluded and reported.
+  - demand uncertainty `sigma(f,p)`: the documented fallback definition (std dev of daily usage, last 28 days),
+    not the more sophisticated forecast-error version - that one needs a proper backtest to implement correctly
+    and isn't specified precisely enough yet; flagged as a future refinement. Falls back to 0 (flagged) under 14
+    days of history.
+  - stockout probability `pi(f,p)`: live XGBoost prediction (`risk/predictor.py`), falling back to the solver's
+    own None -> 0 handling (flagged) when there isn't enough history or delivery data yet.
+  - lead time `L(f)`: mean delivery time from the facility's own delivered shipments, falling back to the
+    average across all facilities for one with none yet.
+  - weather delay buffer `B(f)`: most recent `weather_observations` row for the facility's community, run
+    through the existing `risk/transportation_features.py` rule-based model and mapped low/moderate/high/unknown
+    -> 0/2/5/2 days. No observation at all is also treated as unknown (2 days).
+  - capacity `C(f)` and unit weight `u(p)`: read straight from the SCRUM-45 columns; a facility with no capacity
+    is skipped by the solver and reported, same as before.
+- Added `POST /optimize` (`backend/app/routers/optimization.py`), admin-protected like every other router.
+  Builds inputs from the database, runs `optimize_shipments`, and returns the allocation plan plus every
+  fallback actually applied (not just the solver's own notes). Accepts optional overrides for
+  `review_period_days`, `alpha` (the SCRUM-53 ablation knob), and `fleet_capacity_kg`; a 422 on invalid solver
+  input (e.g. no facilities at all).
+- New response schemas in `app/schemas.py` (`OptimizeRequest`/`OptimizeResponse`/`AllocationResponse`/
+  `ExcludedPairResponse`).
+- 24 new tests across `app/tests/test_optimization_inputs.py` (each documented fallback, individually) and
+  `app/tests/test_optimize_endpoint.py` (a seeded end-to-end scenario, missing capacity, no facilities, setting
+  overrides, auth). Full backend suite: 205 passed.
+
+**Not done yet:** SCRUM-49 (explanation generator) consumes this endpoint's output next; SCRUM-50 builds the
+React Shipment View on top of that. The forecast-error version of `sigma(f,p)` is still open - worth a proper
+backtest before switching to it.
+
+---
+
 
 
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
