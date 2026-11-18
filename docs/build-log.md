@@ -1271,6 +1271,36 @@ backtest before switching to it.
 
 ---
 
+## 2026-11-18 - SCRUM-49: plain-language explanation generator
+
+**Who:** Aditi
+
+**Done:**
+- Added `backend/optimization/explanations.py`: turns the optimizer's result plus the inputs it actually used
+  (forecast demand, stock, ML stockout probability, lead time, weather risk, capacity) into a one-line
+  recommendation, a status (`urgent` / `partial` / `no_space` / `top_up` / `not_needed` / `excluded`), a rank,
+  reasons per factor (criticality, inventory, demand, stockout risk, transport/weather, outcome) and caveats.
+  Also one summary per facility (supplies shipped, capacity used, anything still short, weather risk).
+- No unsupported claims: every reason carries the `facts` it was built from, and a test checks every number in
+  every sentence against them. Wording follows the solver's real logic (vital -> essential -> non-essential,
+  shortage weighted by `1 + alpha x risk`); with `alpha = 0` the text says risk did not affect the plan. Ranking
+  uses the same order the solver protects needs in.
+- Missing inputs are caveats, never guessed: no stockout prediction, unknown weather (caution buffer), 0-day
+  lead time, missing capacity / stock count / demand (excluded, with what to fix), and an allocation explained
+  without its inputs (only what can be said is said).
+- `optimization/inputs.py` now passes the weather risk level + triggered factors and the reorder point through
+  (new optional fields on `FacilityInput`/`SupplyInput`; the solver ignores them).
+- `POST /optimize` now also returns `explanations` and `facility_summaries`, with real facility/product names and
+  units. `scripts/run_sample_explanations.py` prints them for the hand-checked sample.
+- 33 tests in `app/tests/test_explanations.py` (sample examples checked word for word, ranking, every factor,
+  missing inputs, no jargon) + 2 endpoint and 2 inputs tests. Mutation-checked: dropping a fact, inventing a
+  number, or hiding a missing prediction each make tests fail. Full backend suite: 242 passed.
+
+**Not done yet:** SCRUM-50 shows these explanations in the React Shipment View. Risk-band wording thresholds
+(70% high, 40% moderate) are wording-only choices - worth a quick team check.
+
+---
+
 
 
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay

@@ -84,6 +84,39 @@ class TestOptimizeEndpoint:
         assert allocation["criticality"] == "vital"
         assert allocation["quantity"] > 0
 
+    def test_returns_plain_language_explanations_with_real_names(self, client, db_session):
+        """SCRUM-49: each allocation comes with a readable explanation built from live data."""
+        seed_scenario(db_session, quantity_on_hand=10)
+
+        body = client.post("/optimize/", json={}).json()
+
+        assert len(body["explanations"]) == 1
+        explanation = body["explanations"][0]
+        assert explanation["product_name"] == "N95 Respirators"
+        assert explanation["facility_name"] == "Iqaluit Health Centre"
+        assert explanation["status"] == "urgent"
+        assert explanation["rank"] == 1
+        assert explanation["recommendation"].startswith("Ship ")
+        assert "boxes of N95 Respirators to Iqaluit Health Centre" in explanation["recommendation"]
+        factors = {reason["factor"] for reason in explanation["reasons"]}
+        assert {"criticality", "inventory", "demand", "transport", "outcome"} <= factors
+        # No weather observation was seeded, so the explanation must flag it, not invent a weather reason.
+        assert any("weather readings" in caveat for caveat in explanation["caveats"])
+        assert len(body["facility_summaries"]) == 1
+        assert body["facility_summaries"][0]["text"].startswith("Iqaluit Health Centre:")
+
+    def test_explains_a_facility_excluded_for_missing_capacity(self, client, db_session):
+        seed_scenario(db_session, capacity_kg=None)
+
+        body = client.post("/optimize/", json={}).json()
+
+        assert body["facility_summaries"] == []
+        assert len(body["explanations"]) == 1
+        explanation = body["explanations"][0]
+        assert explanation["status"] == "excluded"
+        assert explanation["product_id"] is None
+        assert "no weekly shipment capacity is recorded" in explanation["recommendation"]
+
     def test_reports_a_facility_with_no_shipment_capacity(self, client, db_session):
         seed_scenario(db_session, capacity_kg=None)
 

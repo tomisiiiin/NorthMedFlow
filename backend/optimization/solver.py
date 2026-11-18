@@ -59,6 +59,9 @@ class FacilityInput:
     capacity_kg: float | None  # None -> facility skipped and reported
     lead_time_days: float  # normal transit time L(f)
     delay_buffer_days: float = 0.0  # weather delay buffer B(f) from transport risk
+    # Context for the explanation generator (SCRUM-49); the solver ignores these.
+    transport_risk_level: str | None = None  # "low" | "moderate" | "high" | "unknown"
+    transport_risk_factors: tuple[str, ...] = ()  # e.g. ("strong_wind_gust",)
 
 
 @dataclass(frozen=True)
@@ -71,6 +74,7 @@ class SupplyInput:
     unit_weight_kg: float
     demand_std: float = 0.0  # sigma(f,p), units/day
     stockout_probability: float | None = None  # pi(f,p); None -> 0, flagged
+    reorder_point: float | None = None  # explanation context only (SCRUM-49); solver ignores it
 
 
 @dataclass(frozen=True)

@@ -3,14 +3,46 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models import Facility, MedicalProduct
 from app.schemas import OptimizeRequest, OptimizeResponse
+from optimization.explanations import explain_plan
 from optimization.inputs import build_optimizer_inputs
 from optimization.solver import OptimizationInputError, SolverSettings, optimize_shipments
 
 router = APIRouter()
+
+
+def _display_names(db: Session):
+    """Readable names for the explanation text - the solver itself only sees ids."""
+    facility_names = {
+        str(facility.id): facility.name for facility in db.execute(select(Facility)).scalars()
+    }
+    product_names, units = {}, {}
+    for product in db.execute(select(MedicalProduct)).scalars():
+        product_names[str(product.id)] = product.name
+        units[str(product.id)] = product.unit
+    return facility_names, product_names, units
+
+
+def _explanation_to_dict(explanation):
+    return {
+        "facility_id": explanation.facility,
+        "product_id": explanation.product,
+        "facility_name": explanation.facility_name,
+        "product_name": explanation.product_name,
+        "status": explanation.status,
+        "rank": explanation.rank,
+        "recommendation": explanation.recommendation,
+        "reasons": [
+            {"factor": reason.factor, "text": reason.text, "facts": reason.facts}
+            for reason in explanation.reasons
+        ],
+        "caveats": explanation.caveats,
+    }
 
 
 @router.post("/", response_model=OptimizeResponse)
@@ -27,6 +59,12 @@ def optimize(
         result = optimize_shipments(facilities, supplies, settings)
     except OptimizationInputError as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error))
+
+    facility_names, product_names, units = _display_names(db)
+    report = explain_plan(
+        result, facilities, supplies, settings,
+        facility_names=facility_names, product_names=product_names, units=units,
+    )
 
     return {
         "status": result.status,
@@ -53,4 +91,14 @@ def optimize(
             for item in result.excluded
         ],
         "notes": input_notes + result.notes,
+        "explanations": [_explanation_to_dict(e) for e in report.explanations],
+        "facility_summaries": [
+            {
+                "facility_id": summary.facility,
+                "facility_name": summary.facility_name,
+                "text": summary.text,
+                "facts": summary.facts,
+            }
+            for summary in report.facility_summaries
+        ],
     }

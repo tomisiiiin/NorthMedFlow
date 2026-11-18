@@ -249,6 +249,26 @@ class TestBuildFacilityInputs:
 
         assert inputs[0].delay_buffer_days == 0.0
 
+    def test_transport_risk_level_and_factors_are_passed_on_for_explanations(self, db_session):
+        """SCRUM-49: the explanation generator needs the weather level and its causes, not just B(f)."""
+        seed_facility(db_session, community="Yellowknife")
+        seed_weather(db_session, "Yellowknife", temperature_c=-35.0, precipitation_mm=15.0)
+        db_session.commit()
+
+        inputs = build_facility_inputs(db_session, [])
+
+        assert inputs[0].transport_risk_level == "high"
+        assert set(inputs[0].transport_risk_factors) == {"extreme_cold", "heavy_precipitation"}
+
+    def test_transport_risk_level_is_unknown_without_a_weather_observation(self, db_session):
+        seed_facility(db_session, community="Whitehorse")
+        db_session.commit()
+
+        inputs = build_facility_inputs(db_session, [])
+
+        assert inputs[0].transport_risk_level == "unknown"
+        assert inputs[0].transport_risk_factors == ()
+
 
 def test_build_optimizer_inputs_returns_facilities_supplies_and_notes(db_session):
     facility = seed_facility(db_session)
