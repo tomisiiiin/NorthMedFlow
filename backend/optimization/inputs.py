@@ -70,6 +70,12 @@ def load_facility_delivery_times(db: Session) -> dict:
 
 def _delay_buffer_days(db: Session, facility, notes) -> float:
     """B(f): weather delay buffer from the most recent observation for the facility's community."""
+    return DELAY_BUFFER_DAYS[_transport_risk(db, facility, notes)[0]]
+
+
+def _transport_risk(db: Session, facility, notes) -> tuple[str, tuple[str, ...]]:
+    """(risk level, triggered weather factors) from the latest observation for the facility's community.
+    The level drives B(f); both are also passed on to the explanation generator (SCRUM-49)."""
     observation = db.execute(
         select(WeatherObservation)
         .where(WeatherObservation.location == facility.community)
@@ -79,7 +85,7 @@ def _delay_buffer_days(db: Session, facility, notes) -> float:
 
     if observation is None:
         notes.append(f"{facility.community}: no weather observation, transport risk treated as unknown.")
-        return DELAY_BUFFER_DAYS["unknown"]
+        return "unknown", ()
 
     features = build_feature_row({
         "location": observation.location,
@@ -89,7 +95,7 @@ def _delay_buffer_days(db: Session, facility, notes) -> float:
         "wind_speed_kmh": observation.wind_speed_kmh,
     })
     risk = assess_transportation_risk(features)
-    return DELAY_BUFFER_DAYS[risk.risk_level]
+    return risk.risk_level, risk.triggered_factors
 
 
 def build_facility_inputs(db: Session, notes: list[str]) -> list[FacilityInput]:
@@ -111,11 +117,14 @@ def build_facility_inputs(db: Session, notes: list[str]) -> list[FacilityInput]:
             )
             lead_time = fallback_lead_time
 
+        risk_level, risk_factors = _transport_risk(db, facility, notes)
         inputs.append(FacilityInput(
             facility=str(facility.id),
             capacity_kg=facility.weekly_shipment_capacity_kg,
             lead_time_days=lead_time,
-            delay_buffer_days=_delay_buffer_days(db, facility, notes),
+            delay_buffer_days=DELAY_BUFFER_DAYS[risk_level],
+            transport_risk_level=risk_level,
+            transport_risk_factors=tuple(risk_factors),
         ))
     return inputs
 
@@ -156,6 +165,9 @@ def build_supply_inputs(db: Session, notes: list[str]) -> list[SupplyInput]:
             unit_weight_kg=product.unit_weight_kg,
             demand_std=_demand_std(daily_quantities, notes, label),
             stockout_probability=stockout_probability,
+            reorder_point=(
+                float(inventory.reorder_point) if inventory.reorder_point is not None else None
+            ),
         ))
     return supplies
 

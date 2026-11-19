@@ -198,9 +198,36 @@ class ExcludedPairResponse(BaseModel):
     reason: str
 
 
+class ExplanationReasonResponse(BaseModel):
+    factor: str
+    text: str
+    facts: dict
+
+
+class ExplanationResponse(BaseModel):
+    facility_id: UUID
+    product_id: UUID | None
+    facility_name: str
+    product_name: str | None
+    status: str
+    rank: int | None
+    recommendation: str
+    reasons: list[ExplanationReasonResponse]
+    caveats: list[str]
+
+
+class FacilitySummaryResponse(BaseModel):
+    facility_id: UUID
+    facility_name: str
+    text: str
+    facts: dict
+
+
 class OptimizeResponse(BaseModel):
     status: str
     allocations: list[AllocationResponse]
     capacity_used_kg: dict[str, float]
     excluded: list[ExcludedPairResponse]
     notes: list[str]
+    explanations: list[ExplanationResponse]
+    facility_summaries: list[FacilitySummaryResponse]
