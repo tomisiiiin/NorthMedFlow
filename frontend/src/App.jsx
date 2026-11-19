@@ -7,6 +7,7 @@ import CommunityView from './views/CommunityView'
 import InventoryView from './views/InventoryView'
 import DashboardView from './views/DashboardView'
 import RiskView from './views/RiskView'
+import ShipmentView from './views/ShipmentView'
 
 function App() {
   return (
@@ -20,6 +21,7 @@ function App() {
           <Route path="communities" element={<CommunityView />} />
           <Route path="inventory" element={<InventoryView />} />
           <Route path="risk" element={<RiskView />} />
+          <Route path="shipments" element={<ShipmentView />} />
         </Route>
       </Route>
     </Routes>

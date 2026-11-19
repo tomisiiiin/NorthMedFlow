@@ -63,9 +63,79 @@
   animation: nmf-pulse 2.2s ease-out infinite;
 }
 
+/*
+  Motion system (UI refresh, local-only trial): every page is read live by
+  people deciding what ships to a community that might run short of a
+  vital supply, so motion here is used to draw the eye to real change in
+  the data (counts ticking to their real value, bars growing in, the most
+  urgent action breathing) - never decoration for its own sake. Everything
+  respects prefers-reduced-motion at the bottom of this file.
+*/
+
+@keyframes nmf-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.rise-in {
+  animation: nmf-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes nmf-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.grow-in {
+  transform-origin: left center;
+  animation: nmf-grow-x 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* A slow, low-amplitude breathing glow - for the one thing on a page that
+   most deserves a second look (the single highest-priority shipment). */
+@keyframes nmf-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--glow-color, var(--color-critical)) 22%, transparent); }
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--glow-color, var(--color-critical)) 0%, transparent); }
+}
+
+.breathe {
+  animation: nmf-breathe 2.6s ease-in-out infinite;
+}
+
+/* Skeleton loading state - a shape of the page, not a blank screen or a
+   line of text, while the first fetch is in flight. */
+@keyframes nmf-shimmer {
+  0% { background-position: -300px 0; }
+  100% { background-position: 300px 0; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    100deg,
+    var(--color-line) 30%,
+    #eef2f4 50%,
+    var(--color-line) 70%
+  );
+  background-size: 300px 100%;
+  animation: nmf-shimmer 1.4s ease-in-out infinite;
+  border-radius: 0.5rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .map-pulse {
     animation: none;
     opacity: 0.25;
+  }
+  .rise-in,
+  .grow-in {
+    animation: none;
+  }
+  .breathe {
+    animation: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--glow-color, var(--color-critical)) 18%, transparent);
+  }
+  .skeleton {
+    animation: none;
+    background: var(--color-line);
   }
 }

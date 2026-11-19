@@ -44,6 +44,31 @@ async function getJson(path) {
   return response.json()
 }
 
+async function postJson(path, body) {
+  const token = getToken()
+
+  const response = await fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  })
+
+  if (response.status === 401 || response.status === 403) {
+    clearToken()
+    window.location.href = '/login'
+    return new Promise(() => {})
+  }
+
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null)
+    throw new Error(detail?.detail || `${path} failed: ${response.status}`)
+  }
+  return response.json()
+}
+
 export async function login(username, password) {
   const response = await fetch(`${API_URL}/auth/login`, {
     method: 'POST',
@@ -73,4 +98,8 @@ export function fetchInventory() {
 
 export function fetchPriorities() {
   return getJson('/priorities/')
+}
+
+export function fetchShipmentPlan(overrides = {}) {
+  return postJson('/optimize/', overrides)
 }
