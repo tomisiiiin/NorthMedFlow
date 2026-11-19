@@ -1322,7 +1322,7 @@ backtest before switching to it.
   classifier, same results - just not redundantly refetched 99 times. 2m42s -> 2.8s on the same data.
   All 242 backend tests still pass.
 - **UX bug found by inspecting the real output, not just "it rendered"**: priority numbers rank the
-  whole plan together (not per facility), so a facility's cards can jump across ranks (e.g. #22 to #27)
+  whole plan together (not per facility), so a facility's cards can jump across ranks (e.g. `#22` to `#27`)
   when another facility holds the numbers in between. Two fixes: facility sections are now ordered by
   their own most urgent item (so the facility holding the single most urgent item in the plan is shown
   first, not whatever order the backend happened to list facilities in - this was backwards before),
