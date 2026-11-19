@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { to: '/communities', label: 'Communities' },
   { to: '/inventory', label: 'Inventory' },
   { to: '/risk', label: 'Risk View' },
+  { to: '/shipments', label: 'Shipment Plan' },
 ]
 
 const linkClasses = ({ isActive }) =>
@@ -59,13 +60,22 @@ function Layout() {
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="ml-auto px-3 py-2 rounded-md text-sm font-medium text-[#a9bccb] hover:bg-white/10 hover:text-white"
-          >
-            Log out
-          </button>
+          <div className="ml-auto flex items-center gap-2">
+            <span
+              className="hidden items-center gap-1.5 rounded-full border border-white/20 px-2.5 py-1 text-xs font-medium text-[#a9bccb] sm:inline-flex"
+              title="This demo runs on synthetic facility names, capacities and product weights, not real operational data. See each record's *_is_synthetic flag for which values those are."
+            >
+              Demo data
+            </span>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="px-3 py-2 rounded-md text-sm font-medium text-[#a9bccb] hover:bg-white/10 hover:text-white"
+            >
+              Log out
+            </button>
+          </div>
         </nav>
       </header>
 

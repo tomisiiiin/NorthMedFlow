@@ -20,9 +20,15 @@ from sqlalchemy.orm import Session
 from app.models import Facility, Inventory, MedicalProduct, Shipment, WeatherObservation
 from forecasting.baselines import moving_average_forecast
 from optimization.solver import FacilityInput, SupplyInput
-from risk.features import MIN_HISTORY_DAYS, compute_usage_statistics
-from risk.dataset import load_usage_series
-from risk.predictor import PredictionNotAvailable, predict_stockout_risk
+from risk.features import (
+    CRITICALITY_RANK,
+    DEFAULT_CRITICALITY_RANK,
+    FEATURE_COLUMNS,
+    MIN_HISTORY_DAYS,
+    compute_usage_statistics,
+)
+from risk.dataset import load_delivery_times, load_usage_series
+from risk.predictor import _get_classifier
 from risk.transportation_features import assess_transportation_risk, build_feature_row
 
 DEMAND_STD_WINDOW_DAYS = 28
@@ -129,6 +135,45 @@ def build_facility_inputs(db: Session, notes: list[str]) -> list[FacilityInput]:
     return inputs
 
 
+def _stockout_probabilities(db: Session, pairs: list[dict]) -> dict:
+    """
+    Stockout probability per pair, from the same cached classifier and feature
+    definition as risk/predictor.py's predict_stockout_risk - but computed as
+    one batched prediction instead of one classifier call per pair.
+
+    predict_stockout_risk also reloads the full usage/delivery/inventory
+    history from the database on every call, which is fine for the single-pair
+    /ml/risk endpoint but is O(pairs) redundant full-table loads here: with the
+    live dataset, calling it once per pair took the plan from a few seconds to
+    over two minutes. The feature values themselves are unchanged - only how
+    many times the data gets fetched and how many times the classifier runs.
+    """
+    predictable = [p for p in pairs if p["delivery_time_days"] is not None and len(p["daily_quantities"]) >= MIN_HISTORY_DAYS]
+    if not predictable:
+        return {}
+
+    import pandas as pd
+
+    feature_rows = []
+    for p in predictable:
+        stats = compute_usage_statistics(p["daily_quantities"])
+        feature_rows.append({
+            "quantity_on_hand": p["quantity_on_hand"],
+            "reorder_point": p["reorder_point"] or 0,
+            "delivery_time_days": p["delivery_time_days"],
+            "criticality_rank": CRITICALITY_RANK.get(p["criticality"], DEFAULT_CRITICALITY_RANK),
+            "avg_usage": stats["avg_usage"],
+            "usage_std": stats["usage_std"],
+            "usage_trend": stats["usage_trend"],
+        })
+
+    classifier = _get_classifier(db)
+    features_df = pd.DataFrame(feature_rows)[FEATURE_COLUMNS]
+    probabilities = classifier.predict_proba(features_df)[:, 1]
+
+    return {p["pair"]: float(prob) for p, prob in zip(predictable, probabilities)}
+
+
 def build_supply_inputs(db: Session, notes: list[str]) -> list[SupplyInput]:
     """SupplyInput per facility/product pair that has both an inventory record and usage history."""
     rows = db.execute(
@@ -138,32 +183,47 @@ def build_supply_inputs(db: Session, notes: list[str]) -> list[SupplyInput]:
     ).all()
 
     usage_series = load_usage_series(db)
+    delivery_times = load_delivery_times(db)
 
-    supplies = []
+    pairs = []
     for inventory, facility, product in rows:
+        pair = (inventory.facility_id, inventory.product_id)
         label = f"{product.name} at {facility.community}"
-        daily_quantities = usage_series.get((inventory.facility_id, inventory.product_id), [])
+        daily_quantities = usage_series.get(pair, [])
 
         if not daily_quantities:
             notes.append(f"{label}: no usage history, excluded.")
             continue
 
-        try:
-            stockout_probability = predict_stockout_risk(
-                db, inventory.facility_id, inventory.product_id
-            )["probability"]
-        except PredictionNotAvailable:
-            notes.append(f"{label}: stockout-risk prediction unavailable, used 0.")
-            stockout_probability = None
+        pairs.append({
+            "pair": pair,
+            "inventory": inventory,
+            "product": product,
+            "label": label,
+            "daily_quantities": daily_quantities,
+            "delivery_time_days": delivery_times.get(pair),
+            "quantity_on_hand": inventory.quantity_on_hand,
+            "reorder_point": inventory.reorder_point,
+            "criticality": product.criticality,
+        })
+
+    probabilities = _stockout_probabilities(db, pairs)
+
+    supplies = []
+    for p in pairs:
+        inventory, product = p["inventory"], p["product"]
+        stockout_probability = probabilities.get(p["pair"])
+        if stockout_probability is None:
+            notes.append(f"{p['label']}: stockout-risk prediction unavailable, used 0.")
 
         supplies.append(SupplyInput(
             facility=str(inventory.facility_id),
             product=str(inventory.product_id),
             criticality=product.criticality,
-            daily_demand=_forecast_demand(daily_quantities),
+            daily_demand=_forecast_demand(p["daily_quantities"]),
             stock_on_hand=float(inventory.quantity_on_hand),
             unit_weight_kg=product.unit_weight_kg,
-            demand_std=_demand_std(daily_quantities, notes, label),
+            demand_std=_demand_std(p["daily_quantities"], notes, p["label"]),
             stockout_probability=stockout_probability,
             reorder_point=(
                 float(inventory.reorder_point) if inventory.reorder_point is not None else None

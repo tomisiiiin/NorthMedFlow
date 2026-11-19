@@ -1301,6 +1301,45 @@ backtest before switching to it.
 
 ---
 
+## 2026-11-19 - SCRUM-50: Shipment View, plus two real bugs found testing it live
+
+**Who:** Tomisin
+
+**Done:**
+- Added the Shipment View (`frontend/src/views/ShipmentView.jsx`, route `/shipments`): the plan from
+  `POST /optimize` grouped by facility, each item showing Aditi's plain-language reasoning behind it
+  (collapsed by default, since 99 items fully expanded is unreadable - a detail element opens it).
+  Defaults to a "Needs action" filter so routine, nothing-to-do items don't bury the ones that matter;
+  "Show all" reveals everything including excluded pairs and why they're excluded.
+- 11 new component tests in `ShipmentView.test.jsx` (loading, rendering, expand/collapse, caveats,
+  filters, excluded items, empty state, error/retry, recalculate, facility ordering, rank-gap display).
+- **Performance bug found testing against the real database, not synthetic/test data**: `/optimize`
+  took 2m42s against the live Supabase database - too slow to be a usable page. Cause:
+  `build_supply_inputs` (SCRUM-48) called the stockout-risk predictor once per facility/product pair
+  (99 times), and each call reloaded the *entire* usage/delivery/inventory history from the database
+  from scratch. Fixed by loading that data once and batching all 99 predictions through the cached
+  classifier in a single `predict_proba` call instead of 99 separate ones. Same feature values, same
+  classifier, same results - just not redundantly refetched 99 times. 2m42s -> 2.8s on the same data.
+  All 242 backend tests still pass.
+- **UX bug found by inspecting the real output, not just "it rendered"**: priority numbers rank the
+  whole plan together (not per facility), so a facility's cards can jump across ranks (e.g. #22 to #27)
+  when another facility holds the numbers in between. Two fixes: facility sections are now ordered by
+  their own most urgent item (so the facility holding the single most urgent item in the plan is shown
+  first, not whatever order the backend happened to list facilities in - this was backwards before),
+  and a jump inside a facility's list now shows what's actually sitting at the skipped ranks and where,
+  instead of looking like a silent gap. Both covered by regression tests that fail without the fix.
+- Cosmetic cleanup: the Week 1 seed data had "(Synthetic)" baked directly into every facility's name,
+  which meant it repeated in every sentence that mentioned a facility across the whole site. Moved that
+  notice to one "Demo data" badge in the site header (with a tooltip explaining what's synthetic) and
+  trimmed the suffix from the five facility names in Supabase
+  (`20261119160000_drop_synthetic_suffix_from_facility_names.sql` - text-only, no schema change).
+
+**Not done yet:** SCRUM-51+ (full system integration test, what-if disruption simulator, ML-vs-naive
+evaluation) per Milestone 5. The "pack"/"box" pluralization gap in the explanation generator's wording
+("Ship 104 pack of...") is a known small issue, not fixed here - low priority, cosmetic only.
+
+---
+
 
 
 <!-- Add new entries above this line, newest first is fine too - pick one order and stay
