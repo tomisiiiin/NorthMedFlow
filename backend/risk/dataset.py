@@ -27,6 +27,7 @@ real inventory data.
 
 import math
 from collections import defaultdict
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -44,7 +45,18 @@ SYNTHETIC_STOCK_MULTIPLIERS = [0.3, 0.6, 0.9, 1.2, 1.8, 2.5]
 
 
 def load_usage_series(db: Session):
-    """{(facility_id, product_id): [quantity_used, ...] sorted by date}"""
+    """
+    {(facility_id, product_id): [daily usage, ...]} - one value per CALENDAR day, oldest first.
+
+    Each pair's series runs from its first usage record to the latest usage date in the
+    whole table. A day with no record counts as 0 used: usage_records can't hold 0
+    (usage_quantity_positive), so a missing row is the only way "nothing used" can be
+    recorded. (There is at most one row per pair per day - usage_records_facility_product_date_unique.)
+
+    Before SCRUM-51 (defect D3) this returned one value per RECORD, so the "last 7 days"
+    forecast and the risk features averaged the last 7 recorded days: an item that stopped
+    being used kept its old forecast forever.
+    """
     rows = db.execute(
         select(
             UsageRecord.facility_id,
@@ -53,10 +65,20 @@ def load_usage_series(db: Session):
             UsageRecord.quantity_used,
         ).order_by(UsageRecord.facility_id, UsageRecord.product_id, UsageRecord.usage_date)
     ).all()
+    if not rows:
+        return defaultdict(list)
+
+    by_day = defaultdict(dict)
+    for facility_id, product_id, usage_date, quantity_used in rows:
+        by_day[(facility_id, product_id)][usage_date] = quantity_used
+    last_date = max(usage_date for _, _, usage_date, _ in rows)
 
     series = defaultdict(list)
-    for facility_id, product_id, _usage_date, quantity_used in rows:
-        series[(facility_id, product_id)].append(quantity_used)
+    for pair, days in by_day.items():
+        day = min(days)
+        while day <= last_date:
+            series[pair].append(days.get(day, 0))
+            day += timedelta(days=1)
     return series
 
 

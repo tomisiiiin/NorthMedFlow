@@ -159,13 +159,19 @@ def predict_transportation_risk(db: Session, facility_id) -> dict:
             f"No weather data available for {facility.community}."
         )
 
-    features = build_feature_row({
-        "location": observation.location,
-        "observed_at": observation.observed_at,
-        "temperature_c": observation.temperature_c,
-        "precipitation_mm": observation.precipitation_mm,
-        "wind_speed_kmh": observation.wind_speed_kmh,
-    })
+    try:
+        features = build_feature_row({
+            "location": observation.location,
+            "observed_at": observation.observed_at,
+            "temperature_c": observation.temperature_c,
+            "precipitation_mm": observation.precipitation_mm,
+            "wind_speed_kmh": observation.wind_speed_kmh,
+        })
+    except ValueError as error:
+        # SCRUM-51: was an unhandled 500. Same 404 the frontend already handles for "no weather data".
+        raise PredictionNotAvailable(
+            f"The latest weather observation for {facility.community} could not be assessed: {error}"
+        )
     result = assess_transportation_risk(features)
 
     return {

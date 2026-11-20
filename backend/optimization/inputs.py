@@ -93,13 +93,23 @@ def _transport_risk(db: Session, facility, notes) -> tuple[str, tuple[str, ...]]
         notes.append(f"{facility.community}: no weather observation, transport risk treated as unknown.")
         return "unknown", ()
 
-    features = build_feature_row({
-        "location": observation.location,
-        "observed_at": observation.observed_at,
-        "temperature_c": observation.temperature_c,
-        "precipitation_mm": observation.precipitation_mm,
-        "wind_speed_kmh": observation.wind_speed_kmh,
-    })
+    try:
+        features = build_feature_row({
+            "location": observation.location,
+            "observed_at": observation.observed_at,
+            "temperature_c": observation.temperature_c,
+            "precipitation_mm": observation.precipitation_mm,
+            "wind_speed_kmh": observation.wind_speed_kmh,
+        })
+    except ValueError as error:
+        # SCRUM-51: an implausible reading (e.g. -70 C) or a community the weather model doesn't
+        # cover used to crash the whole plan with a 500. One bad weather row shouldn't stop every
+        # facility's shipment from being planned - treat it like missing weather instead.
+        notes.append(
+            f"{facility.community}: latest weather observation could not be assessed ({error}), "
+            f"transport risk treated as unknown."
+        )
+        return "unknown", ()
     risk = assess_transportation_risk(features)
     return risk.risk_level, risk.triggered_factors
 

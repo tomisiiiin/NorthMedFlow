@@ -840,6 +840,33 @@ evaluation) per Milestone 5. The "pack"/"box" pluralization gap in the explanati
 
 ---
 
+## 2026-11-20 - SCRUM-51: integration testing, forecast and risk half
+
+**Who:** Aditi
+
+**Done:**
+- Split with Tomisin: his half (data -> optimization -> dashboard) is `test_full_pipeline_integration.py`; mine is
+  `test_ml_integration.py` - each ML output checked at both ends of the chain in one seeded database:
+  `/ml/forecast` vs the demand `/optimize` plans with, `/ml/risk` (one item) vs the batched probabilities in
+  `/optimize` (they match to 1e-6 for every item), `/ml/transport-risk` vs the plan's delay buffer and wording.
+  Plus fallbacks (short history, no delivery history, no/incomplete weather) and 422/404/403 handling.
+- **Fixed two 500s** found while probing: a weather reading outside the model's valid range (e.g. -70 C, which the
+  DB doesn't block) or a facility in a community the weather model doesn't know crashed both
+  `/ml/transport-risk` and the whole of `/optimize`. Now a 404 on the dashboard endpoint and "unknown" weather plus
+  a note in the plan. Confirmed the regression tests fail with the fix reverted.
+- Wrote `docs/integration-testing.md`: what each half covers, results (281 passed + 1 expected failure), defects
+  fixed (D1, D2) and outstanding (D3-D9), including the two Shipment View issues from the PR #34 review.
+
+- **D3 fixed** (follow-up the same day): decided a missing usage day means "used none" (the schema can't store 0), so
+  `load_usage_series` now returns one value per calendar day with gaps filled with 0, up to the latest usage date in
+  the table. The forecast and risk features now cover real calendar days; an item that stopped being used stops
+  being shipped. The strict xfail became two regression tests. Full suite: 283 passed.
+
+**Not done yet:** D4-D9 (mostly low) in `docs/integration-testing.md`. V1's `/priorities/` average still divides by
+recorded days, not calendar days - same root cause as D3, left as-is because it is the V1 baseline.
+
+---
+
 
 ## 2026-11-20 - SCRUM-53: evaluate the ML-driven system against naive and V1 baselines
 
