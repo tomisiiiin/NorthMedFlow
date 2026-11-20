@@ -40,7 +40,7 @@ function FilterToggle({ active, onClick, children }) {
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-all duration-150 active:scale-95 ${
         active
-          ? 'border-ink bg-ink text-white'
+          ? 'border-ink bg-ink text-paper'
           : 'border-line bg-panel text-ink-soft hover:-translate-y-px hover:border-ink-faint hover:text-ink'
       }`}
     >
@@ -257,7 +257,7 @@ function ShipmentView() {
             setLoading(true)
             load().finally(() => setLoading(false))
           }}
-          className="mt-3 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white"
+          className="mt-3 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper"
         >
           Try again
         </button>

@@ -281,6 +281,62 @@ describe('DashboardView', () => {
     expect(fetchStockoutRisk).toHaveBeenCalledWith(1, 1)
   })
 
+  it('paginates the priority table 50 rows at a time, like Gmail pages mail', async () => {
+    const user = userEvent.setup()
+    const manyPriorities = Array.from({ length: 75 }, (_, i) =>
+      priority({
+        facility_id: 1,
+        product_id: i + 1,
+        priority_rank: i + 1,
+        priority_score: 100 - i,
+        product_name: `Item ${i + 1}`,
+      }),
+    )
+    mockApi({ communities: [{ id: 1 }], priorities: manyPriorities })
+
+    render(<DashboardView />)
+
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('Item 1')).toBeInTheDocument()
+    expect(within(table).queryByText('Item 51')).not.toBeInTheDocument()
+    expect(screen.getByText('Showing 1-50 of 75.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(within(table).getByText('Item 51')).toBeInTheDocument()
+    expect(within(table).queryByText('Item 1')).not.toBeInTheDocument()
+    expect(screen.getByText('Showing 51-75 of 75.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Previous' }))
+    expect(within(table).getByText('Item 1')).toBeInTheDocument()
+  })
+
+  it('filters the table by a search query across product and community names', async () => {
+    const user = userEvent.setup()
+    mockApi({
+      communities: [
+        { id: 'a', community: 'Iqaluit', province_territory: 'Nunavut' },
+        { id: 'b', community: 'Inuvik', province_territory: 'Northwest Territories' },
+      ],
+      priorities: [
+        priority({ facility_id: 'a', community: 'Iqaluit', product_name: 'N95 Respirators' }),
+        priority({ facility_id: 'b', community: 'Inuvik', product_name: 'Gauze', priority_rank: 2, priority_score: 10 }),
+      ],
+    })
+
+    render(<DashboardView />)
+
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('Gauze')).toBeInTheDocument()
+
+    await user.type(screen.getByPlaceholderText('Search product or community'), 'n95')
+
+    expect(within(table).getByText('N95 Respirators')).toBeInTheDocument()
+    expect(within(table).queryByText('Gauze')).not.toBeInTheDocument()
+  })
+
   it('shows a transport-risk badge for each community', async () => {
     mockApi({
       communities: [{ id: 'a', community: 'Iqaluit', province_territory: 'Nunavut' }],
