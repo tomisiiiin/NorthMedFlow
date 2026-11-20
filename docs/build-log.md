@@ -890,8 +890,18 @@ evaluation) per Milestone 5. The "pack"/"box" pluralization gap in the explanati
   shrinks. Trade-off: 0.2-0.9 percentage points less fill rate than the original order. The original order stays
   available (`protect_vital_safety_stock=False`) and is reported as a variant. Full suite: 304 passed.
 
+- **Learned safety stock (branch `feat/quantile-safety-stock`):** the normal formula z x sigma x sqrt(H) promised 95%
+  coverage for vital items but delivered ~75-78% on held-out days. Replaced it with an XGBoost quantile model (one model
+  for all items, predicting future/recent demand ratios), conformally calibrated on the most recent quarter of history
+  because the raw model's tails were too narrow too. Held-out coverage now 94-95% for vital, 31-55% lower pinball loss.
+  Wired into production (`/optimize`; items under 28 days of history keep the formula, with a note).
+  **Final evaluation:** the full system has 37-44 vital stockout-days vs 121-127 for base-stock and 264-280 for V1, and
+  beats base-stock on vital, weighted and fill rate in every setting and seed. Learned safety stock alone cut vital
+  stockouts ~60%. The weather buffer now adds little (8-11 vital days, mixed elsewhere). Full suite: 316 passed.
+
 **Not done yet:** kept the stockout-risk model in the optimizer (team decision, 2026-11-20); it still doesn't change
-the plan. The delay model is a placeholder until real carrier delay data exists.
+the plan. The delay model is a placeholder until real carrier delay data exists. The weather buffer could be reduced
+now that safety stock is learned.
 
 ---
 
