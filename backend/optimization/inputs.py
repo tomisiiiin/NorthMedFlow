@@ -28,7 +28,7 @@ from risk.features import (
     compute_usage_statistics,
 )
 from risk.dataset import load_delivery_times, load_usage_series
-from risk.predictor import _get_classifier
+from risk.predictor import PredictionNotAvailable, _get_classifier
 from risk.transportation_features import assess_transportation_risk, build_feature_row
 
 DEMAND_STD_WINDOW_DAYS = 28
@@ -177,7 +177,10 @@ def _stockout_probabilities(db: Session, pairs: list[dict]) -> dict:
             "usage_trend": stats["usage_trend"],
         })
 
-    classifier = _get_classifier(db)
+    try:
+        classifier = _get_classifier(db)
+    except PredictionNotAvailable:
+        return {}  # every pair then falls back to "no extra risk", with a note per pair
     features_df = pd.DataFrame(feature_rows)[FEATURE_COLUMNS]
     probabilities = classifier.predict_proba(features_df)[:, 1]
 

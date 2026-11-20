@@ -37,8 +37,17 @@ def _get_classifier(db: Session):
     if _cached_classifier is None:
         import pandas as pd
 
-        rows = build_dataset_rows(db)
+        try:
+            rows = build_dataset_rows(db)
+        except ValueError:
+            rows = []
         train_data = pd.DataFrame(rows)
+        # The outcome label needs usage AFTER each training window, so a very young database can
+        # have no training rows, or only one class. Not cached, so it retries once more data lands.
+        if train_data.empty or train_data["at_risk"].nunique() < 2:
+            raise PredictionNotAvailable(
+                "Not enough usage history yet to train the stockout-risk model."
+            )
         _cached_classifier = train_xgboost_classifier(train_data)
     return _cached_classifier
 

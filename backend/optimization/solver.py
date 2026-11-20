@@ -84,6 +84,8 @@ class SolverSettings:
     epsilon: float = DEFAULT_EPSILON
     fleet_capacity_kg: float | None = None  # optional shared capacity C_total
     time_limit_seconds: int = 30
+    # Optional override of SERVICE_LEVEL_Z per tier (sensitivity analysis, SCRUM-53); None = defaults.
+    service_level_z: dict | None = None
 
 
 @dataclass
@@ -120,9 +122,10 @@ def coverage_days(review_period_days, lead_time_days, delay_buffer_days):
     return review_period_days + lead_time_days + delay_buffer_days
 
 
-def safety_stock(criticality, demand_std, coverage):
+def safety_stock(criticality, demand_std, coverage, service_level_z=None):
     """SS = z * sigma * sqrt(H), with the service level z set by criticality."""
-    return SERVICE_LEVEL_Z[criticality] * demand_std * math.sqrt(coverage)
+    z = (service_level_z or SERVICE_LEVEL_Z)[criticality]
+    return z * demand_std * math.sqrt(coverage)
 
 
 # ---------------------------------------------------------------------------
@@ -148,6 +151,9 @@ def _validate(facilities, supplies, settings):
     _require_number(settings.alpha, "alpha", minimum=0)
     _require_number(settings.epsilon, "epsilon", minimum=0)
     _require_number(settings.fleet_capacity_kg, "fleet_capacity_kg", allow_none=True, minimum=0)
+    if settings.service_level_z is not None:
+        for tier in TIERS:
+            _require_number(settings.service_level_z.get(tier), f"service_level_z[{tier!r}]", minimum=0)
 
     names = set()
     for facility in facilities:
@@ -243,7 +249,7 @@ def optimize_shipments(facilities, supplies, settings=None):
         facility = facility_by_name[supply.facility]
         coverage = coverage_days(settings.review_period_days, facility.lead_time_days, facility.delay_buffer_days)
         protection = supply.daily_demand * coverage
-        target = protection + safety_stock(supply.criticality, supply.demand_std, coverage)
+        target = protection + safety_stock(supply.criticality, supply.demand_std, coverage, settings.service_level_z)
         rows.append({
             "supply": supply,
             "pi": pi,

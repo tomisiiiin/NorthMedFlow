@@ -868,6 +868,55 @@ recorded days, not calendar days - same root cause as D3, left as-is because it 
 ---
 
 
+## 2026-11-20 - SCRUM-53: evaluate the ML-driven system against naive and V1 baselines
+
+**Who:** Aditi
+
+**Done:**
+- Built a reusable simulation harness (`backend/simulation/`): replays the last 90 days of synthetic usage with a
+  shipment every 7 days under each facility's capacity; actual usage (not the forecast) is the demand, unmet demand
+  is lost. Policies only see past usage, stock, stock in transit and today's weather. Future demand and actual delays
+  are never passed to them, and the classifier trains on the 275 history days only. All policies run on the identical
+  scenario. Any object with `name` + `decide(context)` can be plugged in, so SCRUM-52 can reuse it.
+- Policies: Naive (lowest stock cover first), V1 rule-based (`app/scoring.py`), Full system (production forecast,
+  demand-variability, XGBoost classifier, weather buffer and `optimize_shipments`, all unchanged), plus two ablations
+  (no stockout-risk model, no weather buffer).
+- `scripts/evaluate_policies.py` runs 5 seeds x 3 extra-noise levels (0/15/30%) x 3 capacity levels (100/80/60%) =
+  225 runs in ~6 min on 12 workers, and writes `docs/policy-evaluation.md` results, the SVG chart and raw JSON.
+  Improvements are only claimed when every seed agrees (paired by seed); the findings list is generated from them.
+- **Results:** the full system had fewer vital stockout-days than both baselines in all 9 settings and every seed
+  (e.g. 99 ± 19 vs 254 ± 15 at full capacity). Most of the gain over V1 comes from forecasting recent demand and
+  holding safety/delay buffers, not from priority order. **The stockout-risk classifier showed no measurable
+  benefit** (alpha = 0 ablation). The weather buffer cut 13-42 vital stockout-days, but only under an *assumed*
+  weather-to-delay model (no data to fit one).
+- 37 tests in `app/tests/test_simulation.py` (hand-checkable replays, no-future-leakage, decision validation,
+  metrics, baseline orderings, full-system smoke + weather ablation, scenario determinism, report claim rules).
+  Mutation-checked: an arrival off-by-one, leaking today's demand to the policy, and ignoring stock in transit each
+  fail a test. Full backend suite: 288 passed.
+
+- **Follow-up the same day (after a critical review of the project):**
+  - Added a **classical base-stock baseline** (order-up-to with the same forecast, safety stock and tier z values,
+    filled vital-first). Most important result of the evaluation: it has **fewer vital stockout-days than the full
+    system whenever capacity is tight** (all 6 settings at 80% and 60%; e.g. 127 vs 264), while the full system keeps
+    the better fill rate everywhere and the better weighted score in most settings. Cause: the optimizer covers every
+    tier's *expected* demand before any safety stock, so vital safety stock is what gets squeezed out.
+  - **Stockout classifier now trained on real outcomes** (did realized usage over the delivery time use up the stock?)
+    instead of the rule computed from its own features - in production (`risk/dataset.py`) and in the simulation.
+    Chronological held-out test against what actually happened: better than the old model in every seed and noise
+    level, better than the plain V1 rule only under noisy demand; logistic regression is as well calibrated. It still
+    changes no shipment decision inside the optimizer.
+  - **Sensitivity analysis** (`scripts/sensitivity_analysis.py`): delay model, weather-buffer size and service levels
+    varied one at a time. The policy ranking holds under every delay model; the weather buffer helps even when delays
+    are unrelated to weather (so mostly as extra cover); base-stock responds strongly to safety stock, the full system
+    barely - confirming the cause above.
+  - Full backend suite: 301 passed.
+
+**Not done yet:** the clearest optimizer improvement is to protect vital safety stock before lower tiers' expected
+demand (e.g. use the full target, not just the protection target, in the vital stage) - needs a team decision since it
+changes the SCRUM-45 formulation. Kept the stockout-risk model in the optimizer (team decision, 2026-11-20). The delay
+model is a placeholder until real carrier delay data exists.
+
+---
 
 <!-- Add new entries above this line, newest first is fine too, pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
