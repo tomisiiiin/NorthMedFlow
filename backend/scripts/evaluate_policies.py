@@ -60,6 +60,7 @@ COMPARISONS = [
     # Same forecast, safety stock and no weather buffer on both sides: isolates the optimizer + risk weighting.
     ("Optimizer vs greedy base-stock (no weather buffer in either)", "Full system, no weather buffer",
      "Classical base-stock"),
+    ("Vital safety stock first (vs original stage order)", "Full system", "Full system, original stage order"),
     ("Stockout-risk model (ablation)", "Full system", "Full system, no stockout-risk model"),
     ("Weather buffer (ablation)", "Full system", "Full system, no weather buffer"),
 ]

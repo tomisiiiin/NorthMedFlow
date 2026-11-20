@@ -213,11 +213,12 @@ class FullSystemPolicy:
     """
 
     def __init__(self, use_risk_model=True, use_weather=True, name=None, risk_label="outcome",
-                 buffer_scale=1.0, service_level_scale=1.0):
+                 buffer_scale=1.0, service_level_scale=1.0, protect_vital_safety_stock=True):
         self.use_risk_model = use_risk_model
         self.use_weather = use_weather
         self.buffer_scale = buffer_scale  # sensitivity: multiplies the 0/2/5/2-day weather buffer table
         self.service_level_scale = service_level_scale  # sensitivity: multiplies the tier z values
+        self.protect_vital_safety_stock = protect_vital_safety_stock  # False = original SCRUM-45 stage order
         self.risk_label = risk_label  # "outcome" (production) or "rule" (the original label)
         self.name = name or "Full system"
         self.classifier = None
@@ -284,6 +285,7 @@ class FullSystemPolicy:
             review_period_days=context.review_period_days,
             alpha=1.0 if self.use_risk_model else 0.0,
             service_level_z={tier: z * self.service_level_scale for tier, z in SERVICE_LEVEL_Z.items()},
+            protect_vital_safety_stock=self.protect_vital_safety_stock,
         )
         result = optimize_shipments([facility], supplies, settings)
         return {a.product: a.quantity for a in result.allocations if a.quantity > 0}
@@ -298,5 +300,6 @@ def default_policies():
         FullSystemPolicy(),
         FullSystemPolicy(use_risk_model=False, name="Full system, no stockout-risk model"),
         FullSystemPolicy(risk_label="rule", name="Full system, rule-label risk model"),
+        FullSystemPolicy(protect_vital_safety_stock=False, name="Full system, original stage order"),
         FullSystemPolicy(use_weather=False, name="Full system, no weather buffer"),
     ]
