@@ -7,7 +7,8 @@ same 5 seeds, and reports how the policies' results move:
 
     delay model          none / assumed / weather-independent / severe / assumed + 2 days late every time
     weather buffer       full system's 0/2/5/2-day table x 0, 0.5, 1, 2
-    service levels (z)   safety-stock z values x 0, 0.5, 1, 1.5, for the full system and base-stock
+    service levels (z)   safety-stock z values x 0, 0.5, 1, 1.5, for base-stock and the full system
+                         in normal-approximation mode (the learned quantiles don't use z)
 
 Writes the SENSITIVITY section of docs/policy-evaluation.md and
 docs/evaluation/sensitivity-results.json.
@@ -62,7 +63,8 @@ def _jobs():
         for scale in BUFFER_SCALES:
             jobs.append(("Weather buffer", f"x{scale:g}", seed, {}, ("Full system", scale, 1.0)))
         for scale in Z_SCALES:
-            for policy in ("Classical base-stock", "Full system"):
+            # z only drives the normal-approximation safety stock, so the full system is varied in that mode.
+            for policy in ("Classical base-stock", "Full system, normal safety stock"):
                 jobs.append(("Service levels (z)", f"x{scale:g}", seed, {}, (policy, 1.0, scale)))
     return jobs
 
@@ -75,6 +77,8 @@ def _policy(spec):
         return BaseStockPolicy(service_level_scale=z_scale)
     if name == "Full system, no weather buffer":
         return FullSystemPolicy(use_weather=False, name=name)
+    if name == "Full system, normal safety stock":
+        return FullSystemPolicy(safety_stock="normal", service_level_scale=z_scale, name=name)
     return FullSystemPolicy(buffer_scale=buffer_scale, service_level_scale=z_scale)
 
 

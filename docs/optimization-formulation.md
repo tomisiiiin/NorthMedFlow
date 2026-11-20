@@ -83,6 +83,15 @@ $$SS_{f,p} = z_{k(p)} \, \sigma_{f,p} \sqrt{H_f}, \qquad z_{\text{vital}} = 1.65
 
 These z values correspond to roughly 95%, 90% and 80% cycle service levels.
 
+**Update (after the SCRUM-53 evaluation): learned safety stock.** On held-out data the formula above delivered far
+less than its nominal service level (about 75-78% coverage for vital items against 95%), because demand is not normal
+and stationary. Safety stock is now learned directly when an item has at least 28 days of history:
+
+$$SS_{f,p} = \max\left(0,\; Q_{q_{k(p)}}\!\left(\textstyle\sum_{\text{next } H_f \text{ days}} \text{demand}\right) - d_{f,p} H_f\right), \qquad q_{\text{vital}} = 0.95,\; q_{\text{essential}} = 0.90,\; q_{\text{non\_essential}} = 0.80$$
+
+where Q is a conformally calibrated XGBoost quantile model (`forecasting/quantile.py`). The service levels are the same
+ones the z values stood for; the model just meets them. Items with less history keep the z formula above.
+
 **Full target** (protection plus safety stock):
 
 $$T_{f,p} = D_{f,p} + SS_{f,p}$$
@@ -117,7 +126,7 @@ $$M_k \ge (1 + \alpha \, \pi_{f,p}) \, \frac{o_{f,p}}{d_{f,p}} \qquad \forall f,
 
 ---
 
-## 7. Objective: four stages, solved in order
+## 7. Objective: five stages, solved in order
 
 Each stage is solved, its optimal value is locked as a constraint (objective ≤ optimum + 10⁻⁶), and the next stage
 is solved on top of it. This is lexicographic (preemptive) optimization: a later stage can never undo an earlier one.
@@ -128,6 +137,20 @@ $$\min \; M_k + \varepsilon \sum_{f} \sum_{p \in P_k} (1 + \alpha \, \pi_{f,p}) 
 
 The first term minimizes the **worst** risk-weighted stockout within the tier, so capacity is spread rather than
 leaving one vital item badly short. The small second term then uses any remaining slack to reduce total stockout-days.
+
+**Stage 1b, vital safety stock (added after the SCRUM-53 evaluation), solved between the vital and essential stages:**
+
+$$\min \; M^{SS}_{vital} + \varepsilon \sum_{f} \sum_{p \in P_{vital}} (1 + \alpha \, \pi_{f,p}) \, \frac{t_{f,p}}{d_{f,p}}$$
+
+Same min-max form as stage 1, but on t (shortfall below the full target, including safety stock) instead of o. So the
+order is: vital expected demand, then vital safety stock, then essential and non-essential expected demand, then
+everyone else's safety stock. `SolverSettings(protect_vital_safety_stock=False)` restores the original four-stage
+order.
+
+Why it was added: the policy evaluation (`docs/policy-evaluation.md`) found that with the original order, vital safety
+stock only came in stage 4, after the lower tiers' expected demand. Under tight capacity it was the first thing given
+up, so vital items ran out whenever demand came in above the forecast, and a classical base-stock policy (which
+fills vital safety stock first) had fewer vital stockout-days than the optimizer in every tight-capacity setting.
 
 **Stage 4, safety stock with leftover capacity:**
 
@@ -150,6 +173,7 @@ problems, and the design above fixes both.
 | Shortfall in units mixed incomparable products | One unit of gloves weighted the same as one IV bag | Shortfall measured in days of demand (divide by d) |
 | Coverage ignored the wait for the next shipment | V1 uses transit time only | H = R + L + B |
 | Nothing stopped over-shipping once targets were met | Unbounded x | Upper bound x ≤ ⌈T − I⌉ |
+| (Found in the SCRUM-53 evaluation) Vital safety stock came after lower tiers' expected demand, so tight capacity squeezed it out first | A classical base-stock policy had fewer vital stockout-days in all 6 tight-capacity settings (e.g. 127 vs 264) | Stage 1b: vital safety stock before the essential tier |
 
 ---
 

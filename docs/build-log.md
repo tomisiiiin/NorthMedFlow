@@ -911,10 +911,24 @@ recorded days, not calendar days - same root cause as D3, left as-is because it 
     barely - confirming the cause above.
   - Full backend suite: 301 passed.
 
-**Not done yet:** the clearest optimizer improvement is to protect vital safety stock before lower tiers' expected
-demand (e.g. use the full target, not just the protection target, in the vital stage) - needs a team decision since it
-changes the SCRUM-45 formulation. Kept the stockout-risk model in the optimizer (team decision, 2026-11-20). The delay
-model is a placeholder until real carrier delay data exists.
+- **Optimizer fix (branch `feat/optimizer-protect-vital-safety-stock`):** added stage 1b, covering vital safety stock
+  right after vital expected demand. The full system now has fewer vital AND weighted stockout-days than base-stock in
+  all 9 settings and every seed (e.g. 100 vs 121 vital at 80% capacity), and vital stockouts no longer rise as capacity
+  shrinks. Trade-off: 0.2-0.9 percentage points less fill rate than the original order. The original order stays
+  available (`protect_vital_safety_stock=False`) and is reported as a variant. Full suite: 304 passed.
+
+- **Learned safety stock (branch `feat/quantile-safety-stock`):** the normal formula z x sigma x sqrt(H) promised 95%
+  coverage for vital items but delivered ~75-78% on held-out days. Replaced it with an XGBoost quantile model (one model
+  for all items, predicting future/recent demand ratios), conformally calibrated on the most recent quarter of history
+  because the raw model's tails were too narrow too. Held-out coverage now 94-95% for vital, 31-55% lower pinball loss.
+  Wired into production (`/optimize`; items under 28 days of history keep the formula, with a note).
+  **Final evaluation:** the full system has 37-44 vital stockout-days vs 121-127 for base-stock and 264-280 for V1, and
+  beats base-stock on vital, weighted and fill rate in every setting and seed. Learned safety stock alone cut vital
+  stockouts ~60%. The weather buffer now adds little (8-11 vital days, mixed elsewhere). Full suite: 319 passed.
+
+**Not done yet:** kept the stockout-risk model in the optimizer (team decision, 2026-11-20); it still doesn't change
+the plan. The delay model is a placeholder until real carrier delay data exists. The weather buffer could be reduced
+now that safety stock is learned.
 
 ---
 

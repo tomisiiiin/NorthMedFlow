@@ -28,7 +28,10 @@ from risk.features import (
     compute_usage_statistics,
 )
 from risk.dataset import load_delivery_times, load_usage_series
-from risk.predictor import PredictionNotAvailable, _get_classifier
+from forecasting.quantile import MIN_HISTORY_DAYS as QUANTILE_MIN_HISTORY_DAYS
+from forecasting.quantile import TIER_QUANTILE
+from optimization.solver import DEFAULT_REVIEW_PERIOD_DAYS
+from risk.predictor import PredictionNotAvailable, _get_classifier, get_quantile_model
 from risk.transportation_features import assess_transportation_risk, build_feature_row
 
 DEMAND_STD_WINDOW_DAYS = 28
@@ -187,8 +190,50 @@ def _stockout_probabilities(db: Session, pairs: list[dict]) -> dict:
     return {p["pair"]: float(prob) for p, prob in zip(predictable, probabilities)}
 
 
-def build_supply_inputs(db: Session, notes: list[str]) -> list[SupplyInput]:
-    """SupplyInput per facility/product pair that has both an inventory record and usage history."""
+def _learned_safety_stock(db: Session, pairs: list[dict], horizons: dict, notes: list[str]) -> dict:
+    """
+    Safety stock per pair from the learned demand quantiles: the tier's quantile of demand over the
+    facility's coverage period H, minus the point forecast x H. Pairs with under 28 days of history
+    (or no recent use) keep the normal approximation z x sigma x sqrt(H), with a note.
+    """
+    eligible = []
+    for p in pairs:
+        horizon = horizons.get(str(p["inventory"].facility_id))
+        history = p["daily_quantities"]
+        if horizon is None:
+            continue
+        if len(history) < QUANTILE_MIN_HISTORY_DAYS or sum(history[-7:]) <= 0:
+            notes.append(
+                f"{p['label']}: under {QUANTILE_MIN_HISTORY_DAYS} days of usage history, safety stock uses the "
+                f"normal approximation."
+            )
+            continue
+        eligible.append((p, horizon))
+    if not eligible:
+        return {}
+
+    try:
+        model = get_quantile_model(db)
+    except PredictionNotAvailable:
+        notes.append("Learned demand quantiles unavailable (not enough usage history yet); safety stock uses "
+                     "the normal approximation for every item.")
+        return {}
+
+    quantiles = model.total_demand_quantiles([
+        (p["daily_quantities"], horizon, TIER_QUANTILE[p["criticality"]]) for p, horizon in eligible
+    ])
+    return {
+        p["pair"]: max(0.0, q - _forecast_demand(p["daily_quantities"]) * horizon)
+        for (p, horizon), q in zip(eligible, quantiles)
+    }
+
+
+def build_supply_inputs(db: Session, notes: list[str], horizons: dict | None = None) -> list[SupplyInput]:
+    """
+    SupplyInput per facility/product pair that has both an inventory record and usage history.
+    horizons: {facility id: coverage period H in days}; when given, safety stock comes from the
+    learned demand quantiles (see _learned_safety_stock), otherwise from the normal approximation.
+    """
     rows = db.execute(
         select(Inventory, Facility, MedicalProduct)
         .join(Facility, Inventory.facility_id == Facility.id)
@@ -221,6 +266,7 @@ def build_supply_inputs(db: Session, notes: list[str]) -> list[SupplyInput]:
         })
 
     probabilities = _stockout_probabilities(db, pairs)
+    learned_safety = _learned_safety_stock(db, pairs, horizons, notes) if horizons else {}
 
     supplies = []
     for p in pairs:
@@ -238,6 +284,7 @@ def build_supply_inputs(db: Session, notes: list[str]) -> list[SupplyInput]:
             unit_weight_kg=product.unit_weight_kg,
             demand_std=_demand_std(p["daily_quantities"], notes, p["label"]),
             stockout_probability=stockout_probability,
+            safety_stock_units=learned_safety.get(p["pair"]),
             reorder_point=(
                 float(inventory.reorder_point) if inventory.reorder_point is not None else None
             ),
@@ -245,10 +292,17 @@ def build_supply_inputs(db: Session, notes: list[str]) -> list[SupplyInput]:
     return supplies
 
 
-def build_optimizer_inputs(db: Session) -> tuple[list[FacilityInput], list[SupplyInput], list[str]]:
+def build_optimizer_inputs(
+    db: Session, review_period_days: float = DEFAULT_REVIEW_PERIOD_DAYS
+) -> tuple[list[FacilityInput], list[SupplyInput], list[str]]:
     """Everything optimize_shipments needs, built from the live database, plus a note for every
-    documented fallback that was actually applied."""
+    documented fallback that was actually applied. review_period_days must match the solver's, since
+    it sets each facility's coverage period H = R + L + B for the learned safety stock."""
     notes: list[str] = []
     facilities = build_facility_inputs(db, notes)
-    supplies = build_supply_inputs(db, notes)
+    horizons = {
+        f.facility: review_period_days + f.lead_time_days + f.delay_buffer_days
+        for f in facilities if f.capacity_kg is not None
+    }
+    supplies = build_supply_inputs(db, notes, horizons)
     return facilities, supplies, notes
