@@ -26,22 +26,22 @@
   "level": "No delays",
   "seed": 42,
   "policy": "Full system",
-  "vital_stockout_days": 149,
-  "weighted_stockout_days": 2725,
-  "fill_rate": 0.8549440247664519,
-  "vital_fill_rate": 0.9539879825500042,
-  "capacity_use": 0.9787667224080269
+  "vital_stockout_days": 11,
+  "weighted_stockout_days": 2493,
+  "fill_rate": 0.8523496517217698,
+  "vital_fill_rate": 0.9968310148983456,
+  "capacity_use": 0.986734949832776
  },
  {
   "factor": "Delay model",
   "level": "No delays",
   "seed": 42,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 180,
-  "weighted_stockout_days": 2868,
-  "fill_rate": 0.8521425379072785,
-  "vital_fill_rate": 0.9432463577249156,
-  "capacity_use": 0.9706229096989967
+  "vital_stockout_days": 18,
+  "weighted_stockout_days": 2586,
+  "fill_rate": 0.8512595790139202,
+  "vital_fill_rate": 0.9952671001728537,
+  "capacity_use": 0.978252508361204
  },
  {
   "factor": "Delay model",
@@ -70,22 +70,22 @@
   "level": "Assumed (default)",
   "seed": 42,
   "policy": "Full system",
-  "vital_stockout_days": 182,
-  "weighted_stockout_days": 2822,
-  "fill_rate": 0.8514121891930192,
-  "vital_fill_rate": 0.9440694707383324,
-  "capacity_use": 0.9787667224080269
+  "vital_stockout_days": 32,
+  "weighted_stockout_days": 2565,
+  "fill_rate": 0.85024581139562,
+  "vital_fill_rate": 0.9902872664416824,
+  "capacity_use": 0.9867328595317726
  },
  {
   "factor": "Delay model",
   "level": "Assumed (default)",
   "seed": 42,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 216,
-  "weighted_stockout_days": 2963,
-  "fill_rate": 0.8486761066963167,
-  "vital_fill_rate": 0.9331220676598897,
-  "capacity_use": 0.9706229096989967
+  "vital_stockout_days": 45,
+  "weighted_stockout_days": 2669,
+  "fill_rate": 0.8487851139671017,
+  "vital_fill_rate": 0.9869948143880155,
+  "capacity_use": 0.978252508361204
  },
  {
   "factor": "Delay model",
@@ -114,22 +114,22 @@
   "level": "Weather-independent",
   "seed": 42,
   "policy": "Full system",
-  "vital_stockout_days": 234,
-  "weighted_stockout_days": 2853,
-  "fill_rate": 0.8541155695084862,
-  "vital_fill_rate": 0.9265371635525558,
-  "capacity_use": 0.9786705685618731
+  "vital_stockout_days": 70,
+  "weighted_stockout_days": 2575,
+  "fill_rate": 0.8535596324274829,
+  "vital_fill_rate": 0.9796279529179356,
+  "capacity_use": 0.9867328595317726
  },
  {
   "factor": "Delay model",
   "level": "Weather-independent",
   "seed": 42,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 280,
-  "weighted_stockout_days": 2960,
-  "fill_rate": 0.8537994484232099,
-  "vital_fill_rate": 0.9124207753724587,
-  "capacity_use": 0.9706229096989967
+  "vital_stockout_days": 89,
+  "weighted_stockout_days": 2652,
+  "fill_rate": 0.8523278502676128,
+  "vital_fill_rate": 0.9734134496666392,
+  "capacity_use": 0.978252508361204
  },
  {
   "factor": "Delay model",
@@ -158,22 +158,22 @@
   "level": "Severe",
   "seed": 42,
   "policy": "Full system",
-  "vital_stockout_days": 367,
-  "weighted_stockout_days": 3431,
-  "fill_rate": 0.8257409769231607,
-  "vital_fill_rate": 0.8785496748703597,
-  "capacity_use": 0.965395066889632
+  "vital_stockout_days": 200,
+  "weighted_stockout_days": 3024,
+  "fill_rate": 0.8321506044453165,
+  "vital_fill_rate": 0.9351386945427608,
+  "capacity_use": 0.9799979096989968
  },
  {
   "factor": "Delay model",
   "level": "Severe",
   "seed": 42,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 413,
-  "weighted_stockout_days": 3556,
-  "fill_rate": 0.8234736256908336,
-  "vital_fill_rate": 0.8645979092929459,
-  "capacity_use": 0.9551609531772574
+  "vital_stockout_days": 246,
+  "weighted_stockout_days": 3180,
+  "fill_rate": 0.8292074081341225,
+  "vital_fill_rate": 0.9202815046505886,
+  "capacity_use": 0.9713754180602007
  },
  {
   "factor": "Delay model",
@@ -202,66 +202,66 @@
   "level": "Assumed + 2 days late every time",
   "seed": 42,
   "policy": "Full system",
-  "vital_stockout_days": 369,
-  "weighted_stockout_days": 3340,
-  "fill_rate": 0.8396721061294788,
-  "vital_fill_rate": 0.881759815622685,
-  "capacity_use": 0.9764653010033446
+  "vital_stockout_days": 170,
+  "weighted_stockout_days": 3040,
+  "fill_rate": 0.8414380239161953,
+  "vital_fill_rate": 0.9523417565231707,
+  "capacity_use": 0.9862876254180603
  },
  {
   "factor": "Delay model",
   "level": "Assumed + 2 days late every time",
   "seed": 42,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 421,
-  "weighted_stockout_days": 3456,
-  "fill_rate": 0.8381678057926464,
-  "vital_fill_rate": 0.8653798666556918,
-  "capacity_use": 0.9690029264214046
+  "vital_stockout_days": 197,
+  "weighted_stockout_days": 3158,
+  "fill_rate": 0.839148871229711,
+  "vital_fill_rate": 0.9422174664581447,
+  "capacity_use": 0.9782462374581938
  },
  {
   "factor": "Weather buffer",
   "level": "x0",
   "seed": 42,
   "policy": "Full system",
-  "vital_stockout_days": 216,
-  "weighted_stockout_days": 2963,
-  "fill_rate": 0.8486761066963167,
-  "vital_fill_rate": 0.9331220676598897,
-  "capacity_use": 0.9706229096989967
+  "vital_stockout_days": 45,
+  "weighted_stockout_days": 2669,
+  "fill_rate": 0.8487851139671017,
+  "vital_fill_rate": 0.9869948143880155,
+  "capacity_use": 0.978252508361204
  },
  {
   "factor": "Weather buffer",
   "level": "x0.5",
   "seed": 42,
   "policy": "Full system",
-  "vital_stockout_days": 192,
-  "weighted_stockout_days": 2881,
-  "fill_rate": 0.8513467848305482,
-  "vital_fill_rate": 0.9396658161165528,
-  "capacity_use": 0.9754473244147157
+  "vital_stockout_days": 35,
+  "weighted_stockout_days": 2586,
+  "fill_rate": 0.8514448913742546,
+  "vital_fill_rate": 0.989628776030949,
+  "capacity_use": 0.9834406354515051
  },
  {
   "factor": "Weather buffer",
   "level": "x1",
   "seed": 42,
   "policy": "Full system",
-  "vital_stockout_days": 182,
-  "weighted_stockout_days": 2822,
-  "fill_rate": 0.8514121891930192,
-  "vital_fill_rate": 0.9440694707383324,
-  "capacity_use": 0.9787667224080269
+  "vital_stockout_days": 32,
+  "weighted_stockout_days": 2565,
+  "fill_rate": 0.85024581139562,
+  "vital_fill_rate": 0.9902872664416824,
+  "capacity_use": 0.9867328595317726
  },
  {
   "factor": "Weather buffer",
   "level": "x2",
   "seed": 42,
   "policy": "Full system",
-  "vital_stockout_days": 166,
-  "weighted_stockout_days": 2879,
-  "fill_rate": 0.8451006682145699,
-  "vital_fill_rate": 0.9487612149148078,
-  "capacity_use": 0.9795861204013379
+  "vital_stockout_days": 30,
+  "weighted_stockout_days": 2677,
+  "fill_rate": 0.8420811668138265,
+  "vital_fill_rate": 0.9908222899004033,
+  "capacity_use": 0.9858026755852843
  },
  {
   "factor": "Service levels (z)",
@@ -278,7 +278,7 @@
   "factor": "Service levels (z)",
   "level": "x0",
   "seed": 42,
-  "policy": "Full system",
+  "policy": "Full system, normal safety stock",
   "vital_stockout_days": 193,
   "weighted_stockout_days": 3063,
   "fill_rate": 0.8390725661401616,
@@ -300,11 +300,11 @@
   "factor": "Service levels (z)",
   "level": "x0.5",
   "seed": 42,
-  "policy": "Full system",
-  "vital_stockout_days": 190,
-  "weighted_stockout_days": 2968,
-  "fill_rate": 0.8451551718499624,
-  "vital_fill_rate": 0.941641287348753,
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 133,
+  "weighted_stockout_days": 2922,
+  "fill_rate": 0.8422010748116899,
+  "vital_fill_rate": 0.9613959996707548,
   "capacity_use": 0.972130016722408
  },
  {
@@ -322,11 +322,11 @@
   "factor": "Service levels (z)",
   "level": "x1",
   "seed": 42,
-  "policy": "Full system",
-  "vital_stockout_days": 182,
-  "weighted_stockout_days": 2822,
-  "fill_rate": 0.8514121891930192,
-  "vital_fill_rate": 0.9440694707383324,
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 85,
+  "weighted_stockout_days": 2769,
+  "fill_rate": 0.8454930943893958,
+  "vital_fill_rate": 0.9765824347682937,
   "capacity_use": 0.9787667224080269
  },
  {
@@ -344,12 +344,12 @@
   "factor": "Service levels (z)",
   "level": "x1.5",
   "seed": 42,
-  "policy": "Full system",
-  "vital_stockout_days": 178,
-  "weighted_stockout_days": 2722,
-  "fill_rate": 0.8572549789070931,
-  "vital_fill_rate": 0.9457980080665075,
-  "capacity_use": 0.9852801003344482
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 58,
+  "weighted_stockout_days": 2657,
+  "fill_rate": 0.8483708863381187,
+  "vital_fill_rate": 0.984854720553132,
+  "capacity_use": 0.9852780100334447
  },
  {
   "factor": "Delay model",
@@ -378,22 +378,22 @@
   "level": "No delays",
   "seed": 43,
   "policy": "Full system",
-  "vital_stockout_days": 152,
-  "weighted_stockout_days": 2618,
-  "fill_rate": 0.8598408025297132,
-  "vital_fill_rate": 0.9539588710348846,
-  "capacity_use": 0.978938127090301
+  "vital_stockout_days": 18,
+  "weighted_stockout_days": 2492,
+  "fill_rate": 0.8531130738196488,
+  "vital_fill_rate": 0.9957122637582216,
+  "capacity_use": 0.9828678929765888
  },
  {
   "factor": "Delay model",
   "level": "No delays",
   "seed": 43,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 187,
-  "weighted_stockout_days": 2793,
-  "fill_rate": 0.8575400719659797,
-  "vital_fill_rate": 0.9437598867704604,
-  "capacity_use": 0.9697031772575251
+  "vital_stockout_days": 21,
+  "weighted_stockout_days": 2594,
+  "fill_rate": 0.8520444880601897,
+  "vital_fill_rate": 0.9950045791357922,
+  "capacity_use": 0.9732023411371238
  },
  {
   "factor": "Delay model",
@@ -422,22 +422,22 @@
   "level": "Assumed (default)",
   "seed": 43,
   "policy": "Full system",
-  "vital_stockout_days": 192,
-  "weighted_stockout_days": 2742,
-  "fill_rate": 0.8591211427325265,
-  "vital_fill_rate": 0.9435933727416534,
-  "capacity_use": 0.9781542642140468
+  "vital_stockout_days": 41,
+  "weighted_stockout_days": 2544,
+  "fill_rate": 0.8539962926616509,
+  "vital_fill_rate": 0.9899675297643826,
+  "capacity_use": 0.9828678929765888
  },
  {
   "factor": "Delay model",
   "level": "Assumed (default)",
   "seed": 43,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 230,
-  "weighted_stockout_days": 2881,
-  "fill_rate": 0.8581615963362774,
-  "vital_fill_rate": 0.9320622762467737,
-  "capacity_use": 0.9697031772575251
+  "vital_stockout_days": 53,
+  "weighted_stockout_days": 2651,
+  "fill_rate": 0.8530585541380439,
+  "vital_fill_rate": 0.9877195903754892,
+  "capacity_use": 0.9732023411371238
  },
  {
   "factor": "Delay model",
@@ -466,22 +466,22 @@
   "level": "Weather-independent",
   "seed": 43,
   "policy": "Full system",
-  "vital_stockout_days": 176,
-  "weighted_stockout_days": 2659,
-  "fill_rate": 0.8602115363646277,
-  "vital_fill_rate": 0.9480892515194406,
-  "capacity_use": 0.978938127090301
+  "vital_stockout_days": 29,
+  "weighted_stockout_days": 2518,
+  "fill_rate": 0.8531675935012539,
+  "vital_fill_rate": 0.99254849721089,
+  "capacity_use": 0.9828678929765888
  },
  {
   "factor": "Delay model",
   "level": "Weather-independent",
   "seed": 43,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 211,
-  "weighted_stockout_days": 2827,
-  "fill_rate": 0.8581506923999563,
-  "vital_fill_rate": 0.9378902672550162,
-  "capacity_use": 0.9697031772575251
+  "vital_stockout_days": 32,
+  "weighted_stockout_days": 2622,
+  "fill_rate": 0.8521099116781158,
+  "vital_fill_rate": 0.9918408125884606,
+  "capacity_use": 0.9732023411371238
  },
  {
   "factor": "Delay model",
@@ -510,22 +510,22 @@
   "level": "Severe",
   "seed": 43,
   "policy": "Full system",
-  "vital_stockout_days": 345,
-  "weighted_stockout_days": 3289,
-  "fill_rate": 0.8358412386871661,
-  "vital_fill_rate": 0.8915577387394888,
-  "capacity_use": 0.9680664715719064
+  "vital_stockout_days": 174,
+  "weighted_stockout_days": 2982,
+  "fill_rate": 0.8366263221022789,
+  "vital_fill_rate": 0.944758970943302,
+  "capacity_use": 0.9757211538461537
  },
  {
   "factor": "Delay model",
   "level": "Severe",
   "seed": 43,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 386,
-  "weighted_stockout_days": 3408,
-  "fill_rate": 0.8328535601352088,
-  "vital_fill_rate": 0.8761135625676463,
-  "capacity_use": 0.9599477424749164
+  "vital_stockout_days": 215,
+  "weighted_stockout_days": 3127,
+  "fill_rate": 0.8327554247083198,
+  "vital_fill_rate": 0.930938306552327,
+  "capacity_use": 0.967244983277592
  },
  {
   "factor": "Delay model",
@@ -554,66 +554,66 @@
   "level": "Assumed + 2 days late every time",
   "seed": 43,
   "policy": "Full system",
-  "vital_stockout_days": 378,
-  "weighted_stockout_days": 3261,
-  "fill_rate": 0.8479664158761313,
-  "vital_fill_rate": 0.8833569228207476,
-  "capacity_use": 0.9720547658862876
+  "vital_stockout_days": 173,
+  "weighted_stockout_days": 2989,
+  "fill_rate": 0.8460909388289173,
+  "vital_fill_rate": 0.9506702189659478,
+  "capacity_use": 0.9784552675585285
  },
  {
   "factor": "Delay model",
   "level": "Assumed + 2 days late every time",
   "seed": 43,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 432,
-  "weighted_stockout_days": 3406,
-  "fill_rate": 0.8463853451095845,
-  "vital_fill_rate": 0.865914578303222,
-  "capacity_use": 0.9639862040133779
+  "vital_stockout_days": 214,
+  "weighted_stockout_days": 3115,
+  "fill_rate": 0.844084614545851,
+  "vital_fill_rate": 0.9373907251685955,
+  "capacity_use": 0.970079431438127
  },
  {
   "factor": "Weather buffer",
   "level": "x0",
   "seed": 43,
   "policy": "Full system",
-  "vital_stockout_days": 230,
-  "weighted_stockout_days": 2881,
-  "fill_rate": 0.8581615963362774,
-  "vital_fill_rate": 0.9320622762467737,
-  "capacity_use": 0.9697031772575251
+  "vital_stockout_days": 53,
+  "weighted_stockout_days": 2651,
+  "fill_rate": 0.8530585541380439,
+  "vital_fill_rate": 0.9877195903754892,
+  "capacity_use": 0.9732023411371238
  },
  {
   "factor": "Weather buffer",
   "level": "x0.5",
   "seed": 43,
   "policy": "Full system",
-  "vital_stockout_days": 211,
-  "weighted_stockout_days": 2799,
-  "fill_rate": 0.8592192781594156,
-  "vital_fill_rate": 0.9390974939638664,
-  "capacity_use": 0.9745693979933111
+  "vital_stockout_days": 42,
+  "weighted_stockout_days": 2589,
+  "fill_rate": 0.8538981572347617,
+  "vital_fill_rate": 0.9897177587211723,
+  "capacity_use": 0.9783716555183947
  },
  {
   "factor": "Weather buffer",
   "level": "x1",
   "seed": 43,
   "policy": "Full system",
-  "vital_stockout_days": 192,
-  "weighted_stockout_days": 2742,
-  "fill_rate": 0.8591211427325265,
-  "vital_fill_rate": 0.9435933727416534,
-  "capacity_use": 0.9781542642140468
+  "vital_stockout_days": 41,
+  "weighted_stockout_days": 2544,
+  "fill_rate": 0.8539962926616509,
+  "vital_fill_rate": 0.9899675297643826,
+  "capacity_use": 0.9828678929765888
  },
  {
   "factor": "Weather buffer",
   "level": "x2",
   "seed": 43,
   "policy": "Full system",
-  "vital_stockout_days": 178,
-  "weighted_stockout_days": 2773,
-  "fill_rate": 0.8530367462654018,
-  "vital_fill_rate": 0.9467155107817834,
-  "capacity_use": 0.9773808528428094
+  "vital_stockout_days": 39,
+  "weighted_stockout_days": 2643,
+  "fill_rate": 0.8464616726638317,
+  "vital_fill_rate": 0.9903421863291982,
+  "capacity_use": 0.979690635451505
  },
  {
   "factor": "Service levels (z)",
@@ -630,7 +630,7 @@
   "factor": "Service levels (z)",
   "level": "x0",
   "seed": 43,
-  "policy": "Full system",
+  "policy": "Full system, normal safety stock",
   "vital_stockout_days": 213,
   "weighted_stockout_days": 3075,
   "fill_rate": 0.8438229200741467,
@@ -652,12 +652,12 @@
   "factor": "Service levels (z)",
   "level": "x0.5",
   "seed": 43,
-  "policy": "Full system",
-  "vital_stockout_days": 203,
-  "weighted_stockout_days": 2897,
-  "fill_rate": 0.8516192345436703,
-  "vital_fill_rate": 0.9406793772375323,
-  "capacity_use": 0.9707796822742476
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 143,
+  "weighted_stockout_days": 2835,
+  "fill_rate": 0.8490459055719115,
+  "vital_fill_rate": 0.9590375489134959,
+  "capacity_use": 0.9707734113712375
  },
  {
   "factor": "Service levels (z)",
@@ -674,12 +674,12 @@
   "factor": "Service levels (z)",
   "level": "x1",
   "seed": 43,
-  "policy": "Full system",
-  "vital_stockout_days": 192,
-  "weighted_stockout_days": 2742,
-  "fill_rate": 0.8591211427325265,
-  "vital_fill_rate": 0.9435933727416534,
-  "capacity_use": 0.9781542642140468
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 94,
+  "weighted_stockout_days": 2679,
+  "fill_rate": 0.8529168029658707,
+  "vital_fill_rate": 0.9745233535925402,
+  "capacity_use": 0.9781605351170568
  },
  {
   "factor": "Service levels (z)",
@@ -696,12 +696,12 @@
   "factor": "Service levels (z)",
   "level": "x1.5",
   "seed": 43,
-  "policy": "Full system",
-  "vital_stockout_days": 188,
-  "weighted_stockout_days": 2602,
-  "fill_rate": 0.8667320902845927,
-  "vital_fill_rate": 0.9440096578136709,
-  "capacity_use": 0.9849937290969899
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 62,
+  "weighted_stockout_days": 2573,
+  "fill_rate": 0.8568204121687929,
+  "vital_fill_rate": 0.9845141953209557,
+  "capacity_use": 0.984859949832776
  },
  {
   "factor": "Delay model",
@@ -730,22 +730,22 @@
   "level": "No delays",
   "seed": 44,
   "policy": "Full system",
-  "vital_stockout_days": 148,
-  "weighted_stockout_days": 2660,
-  "fill_rate": 0.8553848164403254,
-  "vital_fill_rate": 0.9541022886887549,
-  "capacity_use": 0.9785096153846156
+  "vital_stockout_days": 11,
+  "weighted_stockout_days": 2476,
+  "fill_rate": 0.8500375722858108,
+  "vital_fill_rate": 0.9973147153598282,
+  "capacity_use": 0.9821927257525085
  },
  {
   "factor": "Delay model",
   "level": "No delays",
   "seed": 44,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 186,
-  "weighted_stockout_days": 2816,
-  "fill_rate": 0.8519434128704138,
-  "vital_fill_rate": 0.9418326034867388,
-  "capacity_use": 0.9700000000000002
+  "vital_stockout_days": 15,
+  "weighted_stockout_days": 2572,
+  "fill_rate": 0.8479683739368132,
+  "vital_fill_rate": 0.9966124101462447,
+  "capacity_use": 0.9737813545150502
  },
  {
   "factor": "Delay model",
@@ -774,22 +774,22 @@
   "level": "Assumed (default)",
   "seed": 44,
   "policy": "Full system",
-  "vital_stockout_days": 195,
-  "weighted_stockout_days": 2780,
-  "fill_rate": 0.8528799973862757,
-  "vital_fill_rate": 0.9400561844170867,
-  "capacity_use": 0.978329849498328
+  "vital_stockout_days": 47,
+  "weighted_stockout_days": 2586,
+  "fill_rate": 0.8489485205231805,
+  "vital_fill_rate": 0.9887218045112782,
+  "capacity_use": 0.9821885451505017
  },
  {
   "factor": "Delay model",
   "level": "Assumed (default)",
   "seed": 44,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 246,
-  "weighted_stockout_days": 2954,
-  "fill_rate": 0.8502118205678316,
-  "vital_fill_rate": 0.9249359662893497,
-  "capacity_use": 0.9700000000000002
+  "vital_stockout_days": 68,
+  "weighted_stockout_days": 2723,
+  "fill_rate": 0.8462803437047363,
+  "vital_fill_rate": 0.9828141783029001,
+  "capacity_use": 0.9737834448160536
  },
  {
   "factor": "Delay model",
@@ -818,22 +818,22 @@
   "level": "Weather-independent",
   "seed": 44,
   "policy": "Full system",
-  "vital_stockout_days": 219,
-  "weighted_stockout_days": 2777,
-  "fill_rate": 0.856266948368056,
-  "vital_fill_rate": 0.927373378501198,
-  "capacity_use": 0.978469899665552
+  "vital_stockout_days": 51,
+  "weighted_stockout_days": 2536,
+  "fill_rate": 0.8511701861189462,
+  "vital_fill_rate": 0.9813682558043461,
+  "capacity_use": 0.9821906354515052
  },
  {
   "factor": "Delay model",
   "level": "Weather-independent",
   "seed": 44,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 261,
-  "weighted_stockout_days": 2942,
-  "fill_rate": 0.852923559456781,
-  "vital_fill_rate": 0.9137817070147897,
-  "capacity_use": 0.9700000000000002
+  "vital_stockout_days": 66,
+  "weighted_stockout_days": 2642,
+  "fill_rate": 0.8490356446641909,
+  "vital_fill_rate": 0.9786829711641741,
+  "capacity_use": 0.9737834448160536
  },
  {
   "factor": "Delay model",
@@ -862,22 +862,22 @@
   "level": "Severe",
   "seed": 44,
   "policy": "Full system",
-  "vital_stockout_days": 323,
-  "weighted_stockout_days": 3153,
-  "fill_rate": 0.844505189331649,
-  "vital_fill_rate": 0.8980831198876311,
-  "capacity_use": 0.9701421404682272
+  "vital_stockout_days": 183,
+  "weighted_stockout_days": 2919,
+  "fill_rate": 0.8440477875913442,
+  "vital_fill_rate": 0.9420804759150624,
+  "capacity_use": 0.9773808528428094
  },
  {
   "factor": "Delay model",
   "level": "Severe",
   "seed": 44,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 365,
-  "weighted_stockout_days": 3244,
-  "fill_rate": 0.8429805168639666,
-  "vital_fill_rate": 0.8849871932578699,
-  "capacity_use": 0.9648306856187292
+  "vital_stockout_days": 214,
+  "weighted_stockout_days": 2997,
+  "fill_rate": 0.8427627065114405,
+  "vital_fill_rate": 0.9323721391390565,
+  "capacity_use": 0.9719565217391305
  },
  {
   "factor": "Delay model",
@@ -906,66 +906,66 @@
   "level": "Assumed + 2 days late every time",
   "seed": 44,
   "policy": "Full system",
-  "vital_stockout_days": 378,
-  "weighted_stockout_days": 3362,
-  "fill_rate": 0.8393539744944077,
-  "vital_fill_rate": 0.8798644964058497,
-  "capacity_use": 0.9726421404682275
+  "vital_stockout_days": 189,
+  "weighted_stockout_days": 3075,
+  "fill_rate": 0.8381886891083933,
+  "vital_fill_rate": 0.9449723209121705,
+  "capacity_use": 0.9780643812709031
  },
  {
   "factor": "Delay model",
   "level": "Assumed + 2 days late every time",
   "seed": 44,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 428,
-  "weighted_stockout_days": 3473,
-  "fill_rate": 0.8384391710137983,
-  "vital_fill_rate": 0.8647029662067256,
-  "capacity_use": 0.9673578595317726
+  "vital_stockout_days": 231,
+  "weighted_stockout_days": 3214,
+  "fill_rate": 0.837459024427431,
+  "vital_fill_rate": 0.9339419978517723,
+  "capacity_use": 0.9720443143812709
  },
  {
   "factor": "Weather buffer",
   "level": "x0",
   "seed": 44,
   "policy": "Full system",
-  "vital_stockout_days": 246,
-  "weighted_stockout_days": 2954,
-  "fill_rate": 0.8502118205678316,
-  "vital_fill_rate": 0.9249359662893497,
-  "capacity_use": 0.9700000000000002
+  "vital_stockout_days": 68,
+  "weighted_stockout_days": 2723,
+  "fill_rate": 0.8462803437047363,
+  "vital_fill_rate": 0.9828141783029001,
+  "capacity_use": 0.9737834448160536
  },
  {
   "factor": "Weather buffer",
   "level": "x0.5",
   "seed": 44,
   "policy": "Full system",
-  "vital_stockout_days": 220,
-  "weighted_stockout_days": 2845,
-  "fill_rate": 0.852422595645971,
-  "vital_fill_rate": 0.9331570684954144,
-  "capacity_use": 0.9749435618729099
+  "vital_stockout_days": 54,
+  "weighted_stockout_days": 2625,
+  "fill_rate": 0.8489703015584331,
+  "vital_fill_rate": 0.986449640584979,
+  "capacity_use": 0.9791032608695652
  },
  {
   "factor": "Weather buffer",
   "level": "x1",
   "seed": 44,
   "policy": "Full system",
-  "vital_stockout_days": 195,
-  "weighted_stockout_days": 2780,
-  "fill_rate": 0.8528799973862757,
-  "vital_fill_rate": 0.9400561844170867,
-  "capacity_use": 0.978329849498328
+  "vital_stockout_days": 47,
+  "weighted_stockout_days": 2586,
+  "fill_rate": 0.8489485205231805,
+  "vital_fill_rate": 0.9887218045112782,
+  "capacity_use": 0.9821885451505017
  },
  {
   "factor": "Weather buffer",
   "level": "x2",
   "seed": 44,
   "policy": "Full system",
-  "vital_stockout_days": 179,
-  "weighted_stockout_days": 2857,
-  "fill_rate": 0.8468684316565567,
-  "vital_fill_rate": 0.9468726761959845,
-  "capacity_use": 0.9769836956521739
+  "vital_stockout_days": 41,
+  "weighted_stockout_days": 2692,
+  "fill_rate": 0.8426429108175512,
+  "vital_fill_rate": 0.9901677270098322,
+  "capacity_use": 0.9816325250836121
  },
  {
   "factor": "Service levels (z)",
@@ -982,7 +982,7 @@
   "factor": "Service levels (z)",
   "level": "x0",
   "seed": 44,
-  "policy": "Full system",
+  "policy": "Full system, normal safety stock",
   "vital_stockout_days": 223,
   "weighted_stockout_days": 3073,
   "fill_rate": 0.8392995219062762,
@@ -1004,12 +1004,12 @@
   "factor": "Service levels (z)",
   "level": "x0.5",
   "seed": 44,
-  "policy": "Full system",
-  "vital_stockout_days": 207,
-  "weighted_stockout_days": 2916,
-  "fill_rate": 0.8466506213040306,
-  "vital_fill_rate": 0.9363794100636206,
-  "capacity_use": 0.9722846989966554
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 157,
+  "weighted_stockout_days": 2873,
+  "fill_rate": 0.8438735393093234,
+  "vital_fill_rate": 0.9543088490456911,
+  "capacity_use": 0.9722826086956522
  },
  {
   "factor": "Service levels (z)",
@@ -1026,12 +1026,12 @@
   "factor": "Service levels (z)",
   "level": "x1",
   "seed": 44,
-  "policy": "Full system",
-  "vital_stockout_days": 195,
-  "weighted_stockout_days": 2780,
-  "fill_rate": 0.8528799973862757,
-  "vital_fill_rate": 0.9400561844170867,
-  "capacity_use": 0.978329849498328
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 113,
+  "weighted_stockout_days": 2774,
+  "fill_rate": 0.8466397307864043,
+  "vital_fill_rate": 0.9700487482442369,
+  "capacity_use": 0.9783277591973245
  },
  {
   "factor": "Service levels (z)",
@@ -1048,12 +1048,12 @@
   "factor": "Service levels (z)",
   "level": "x1.5",
   "seed": 44,
-  "policy": "Full system",
-  "vital_stockout_days": 180,
-  "weighted_stockout_days": 2656,
-  "fill_rate": 0.8582272415407904,
-  "vital_fill_rate": 0.9425349087003222,
-  "capacity_use": 0.9837395484949834
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 72,
+  "weighted_stockout_days": 2626,
+  "fill_rate": 0.8492316739814644,
+  "vital_fill_rate": 0.9814095678757333,
+  "capacity_use": 0.9837479096989966
  },
  {
   "factor": "Delay model",
@@ -1082,22 +1082,22 @@
   "level": "No delays",
   "seed": 45,
   "policy": "Full system",
-  "vital_stockout_days": 126,
-  "weighted_stockout_days": 2588,
-  "fill_rate": 0.8620920263558922,
-  "vital_fill_rate": 0.9638164798723923,
-  "capacity_use": 0.9747240802675586
+  "vital_stockout_days": 13,
+  "weighted_stockout_days": 2422,
+  "fill_rate": 0.8588688015962637,
+  "vital_fill_rate": 0.9973135205473702,
+  "capacity_use": 0.9803804347826086
  },
  {
   "factor": "Delay model",
   "level": "No delays",
   "seed": 45,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 170,
-  "weighted_stockout_days": 2776,
-  "fill_rate": 0.8587701314505608,
-  "vital_fill_rate": 0.9516853460941107,
-  "capacity_use": 0.9662918060200669
+  "vital_stockout_days": 18,
+  "weighted_stockout_days": 2485,
+  "fill_rate": 0.8577615032944865,
+  "vital_fill_rate": 0.9962641145111867,
+  "capacity_use": 0.9723223244147156
  },
  {
   "factor": "Delay model",
@@ -1126,22 +1126,22 @@
   "level": "Assumed (default)",
   "seed": 45,
   "policy": "Full system",
-  "vital_stockout_days": 175,
-  "weighted_stockout_days": 2699,
-  "fill_rate": 0.860721607665574,
-  "vital_fill_rate": 0.9485791042270075,
-  "capacity_use": 0.974496237458194
+  "vital_stockout_days": 34,
+  "weighted_stockout_days": 2459,
+  "fill_rate": 0.8575422363040356,
+  "vital_fill_rate": 0.9913948705032951,
+  "capacity_use": 0.9801734949832775
  },
  {
   "factor": "Delay model",
   "level": "Assumed (default)",
   "seed": 45,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 215,
-  "weighted_stockout_days": 2874,
-  "fill_rate": 0.8573229693135846,
-  "vital_fill_rate": 0.9382529488309617,
-  "capacity_use": 0.9662918060200669
+  "vital_stockout_days": 38,
+  "weighted_stockout_days": 2540,
+  "fill_rate": 0.8553057130014362,
+  "vital_fill_rate": 0.9904294169500063,
+  "capacity_use": 0.9723223244147156
  },
  {
   "factor": "Delay model",
@@ -1170,22 +1170,22 @@
   "level": "Weather-independent",
   "seed": 45,
   "policy": "Full system",
-  "vital_stockout_days": 179,
-  "weighted_stockout_days": 2645,
-  "fill_rate": 0.861061471500773,
-  "vital_fill_rate": 0.9451790286697729,
-  "capacity_use": 0.9747240802675586
+  "vital_stockout_days": 41,
+  "weighted_stockout_days": 2457,
+  "fill_rate": 0.857268152565972,
+  "vital_fill_rate": 0.989170129706586,
+  "capacity_use": 0.9803804347826086
  },
  {
   "factor": "Delay model",
   "level": "Weather-independent",
   "seed": 45,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 229,
-  "weighted_stockout_days": 2811,
-  "fill_rate": 0.8583864142172717,
-  "vital_fill_rate": 0.9301935104730722,
-  "capacity_use": 0.9662918060200669
+  "vital_stockout_days": 61,
+  "weighted_stockout_days": 2542,
+  "fill_rate": 0.8566542049927094,
+  "vital_fill_rate": 0.9831675271796163,
+  "capacity_use": 0.9723223244147156
  },
  {
   "factor": "Delay model",
@@ -1214,22 +1214,22 @@
   "level": "Severe",
   "seed": 45,
   "policy": "Full system",
-  "vital_stockout_days": 306,
-  "weighted_stockout_days": 3124,
-  "fill_rate": 0.8453619549844869,
-  "vital_fill_rate": 0.9053855517776939,
-  "capacity_use": 0.9625229933110367
+  "vital_stockout_days": 161,
+  "weighted_stockout_days": 2868,
+  "fill_rate": 0.8465131066843542,
+  "vital_fill_rate": 0.9513915124039793,
+  "capacity_use": 0.9721613712374582
  },
  {
   "factor": "Delay model",
   "level": "Severe",
   "seed": 45,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 335,
-  "weighted_stockout_days": 3227,
-  "fill_rate": 0.8439257561970334,
-  "vital_fill_rate": 0.8965285648323049,
-  "capacity_use": 0.9578908862876254
+  "vital_stockout_days": 172,
+  "weighted_stockout_days": 2937,
+  "fill_rate": 0.845383881683532,
+  "vital_fill_rate": 0.9479914368467447,
+  "capacity_use": 0.9675397157190635
  },
  {
   "factor": "Delay model",
@@ -1258,66 +1258,66 @@
   "level": "Assumed + 2 days late every time",
   "seed": 45,
   "policy": "Full system",
-  "vital_stockout_days": 366,
-  "weighted_stockout_days": 3174,
-  "fill_rate": 0.8515014307171127,
-  "vital_fill_rate": 0.8898123662007303,
-  "capacity_use": 0.9728553511705685
+  "vital_stockout_days": 173,
+  "weighted_stockout_days": 2923,
+  "fill_rate": 0.8484316928507998,
+  "vital_fill_rate": 0.9513915124039793,
+  "capacity_use": 0.9786183110367894
  },
  {
   "factor": "Delay model",
   "level": "Assumed + 2 days late every time",
   "seed": 45,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 415,
-  "weighted_stockout_days": 3251,
-  "fill_rate": 0.8521373049894204,
-  "vital_fill_rate": 0.8732737270704781,
-  "capacity_use": 0.9662918060200669
+  "vital_stockout_days": 200,
+  "weighted_stockout_days": 2975,
+  "fill_rate": 0.8483330227050968,
+  "vital_fill_rate": 0.9458926247743777,
+  "capacity_use": 0.9723202341137123
  },
  {
   "factor": "Weather buffer",
   "level": "x0",
   "seed": 45,
   "policy": "Full system",
-  "vital_stockout_days": 215,
-  "weighted_stockout_days": 2874,
-  "fill_rate": 0.8573229693135846,
-  "vital_fill_rate": 0.9382529488309617,
-  "capacity_use": 0.9662918060200669
+  "vital_stockout_days": 38,
+  "weighted_stockout_days": 2540,
+  "fill_rate": 0.8553057130014362,
+  "vital_fill_rate": 0.9904294169500063,
+  "capacity_use": 0.9723223244147156
  },
  {
   "factor": "Weather buffer",
   "level": "x0.5",
   "seed": 45,
   "policy": "Full system",
-  "vital_stockout_days": 185,
-  "weighted_stockout_days": 2748,
-  "fill_rate": 0.8600857333932663,
-  "vital_fill_rate": 0.9452629811526676,
-  "capacity_use": 0.9708925585284283
+  "vital_stockout_days": 34,
+  "weighted_stockout_days": 2482,
+  "fill_rate": 0.8574106761097651,
+  "vital_fill_rate": 0.9910590605717164,
+  "capacity_use": 0.977458193979933
  },
  {
   "factor": "Weather buffer",
   "level": "x1",
   "seed": 45,
   "policy": "Full system",
-  "vital_stockout_days": 175,
-  "weighted_stockout_days": 2699,
-  "fill_rate": 0.860721607665574,
-  "vital_fill_rate": 0.9485791042270075,
-  "capacity_use": 0.974496237458194
+  "vital_stockout_days": 34,
+  "weighted_stockout_days": 2459,
+  "fill_rate": 0.8575422363040356,
+  "vital_fill_rate": 0.9913948705032951,
+  "capacity_use": 0.9801734949832775
  },
  {
   "factor": "Weather buffer",
   "level": "x2",
   "seed": 45,
   "policy": "Full system",
-  "vital_stockout_days": 169,
-  "weighted_stockout_days": 2755,
-  "fill_rate": 0.8543519015929747,
-  "vital_fill_rate": 0.9501742014020065,
-  "capacity_use": 0.9753239966555184
+  "vital_stockout_days": 32,
+  "weighted_stockout_days": 2557,
+  "fill_rate": 0.8496705513468474,
+  "vital_fill_rate": 0.9917726566763212,
+  "capacity_use": 0.979180602006689
  },
  {
   "factor": "Service levels (z)",
@@ -1334,7 +1334,7 @@
   "factor": "Service levels (z)",
   "level": "x0",
   "seed": 45,
-  "policy": "Full system",
+  "policy": "Full system, normal safety stock",
   "vital_stockout_days": 186,
   "weighted_stockout_days": 2919,
   "fill_rate": 0.8488263734336114,
@@ -1356,11 +1356,11 @@
   "factor": "Service levels (z)",
   "level": "x0.5",
   "seed": 45,
-  "policy": "Full system",
-  "vital_stockout_days": 178,
-  "weighted_stockout_days": 2798,
-  "fill_rate": 0.8546040586319933,
-  "vital_fill_rate": 0.9465642446375352,
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 136,
+  "weighted_stockout_days": 2774,
+  "fill_rate": 0.8521811583875105,
+  "vital_fill_rate": 0.9634806699408135,
   "capacity_use": 0.9681563545150501
  },
  {
@@ -1378,11 +1378,11 @@
   "factor": "Service levels (z)",
   "level": "x1",
   "seed": 45,
-  "policy": "Full system",
-  "vital_stockout_days": 175,
-  "weighted_stockout_days": 2699,
-  "fill_rate": 0.860721607665574,
-  "vital_fill_rate": 0.9485791042270075,
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 85,
+  "weighted_stockout_days": 2640,
+  "fill_rate": 0.8549548858167147,
+  "vital_fill_rate": 0.9772069008940939,
   "capacity_use": 0.974496237458194
  },
  {
@@ -1400,12 +1400,12 @@
   "factor": "Service levels (z)",
   "level": "x1.5",
   "seed": 45,
-  "policy": "Full system",
-  "vital_stockout_days": 168,
-  "weighted_stockout_days": 2577,
-  "fill_rate": 0.8661484656792343,
-  "vital_fill_rate": 0.9506359400579272,
-  "capacity_use": 0.9809740802675587
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 58,
+  "weighted_stockout_days": 2500,
+  "fill_rate": 0.8588578382467411,
+  "vital_fill_rate": 0.9859379591151408,
+  "capacity_use": 0.980976170568562
  },
  {
   "factor": "Delay model",
@@ -1434,22 +1434,22 @@
   "level": "No delays",
   "seed": 46,
   "policy": "Full system",
-  "vital_stockout_days": 154,
-  "weighted_stockout_days": 2642,
-  "fill_rate": 0.8592260112759319,
-  "vital_fill_rate": 0.9545378920222943,
-  "capacity_use": 0.9783507525083612
+  "vital_stockout_days": 9,
+  "weighted_stockout_days": 2449,
+  "fill_rate": 0.8548907986206141,
+  "vital_fill_rate": 0.9988769653107062,
+  "capacity_use": 0.9835305183946488
  },
  {
   "factor": "Delay model",
   "level": "No delays",
   "seed": 46,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 200,
-  "weighted_stockout_days": 2815,
-  "fill_rate": 0.8567847172806393,
-  "vital_fill_rate": 0.9416853839114883,
-  "capacity_use": 0.9699456521739132
+  "vital_stockout_days": 13,
+  "weighted_stockout_days": 2541,
+  "fill_rate": 0.8537741529366687,
+  "vital_fill_rate": 0.9968804591964063,
+  "capacity_use": 0.9755811036789298
  },
  {
   "factor": "Delay model",
@@ -1478,22 +1478,22 @@
   "level": "Assumed (default)",
   "seed": 46,
   "policy": "Full system",
-  "vital_stockout_days": 225,
-  "weighted_stockout_days": 2773,
-  "fill_rate": 0.8591165362088784,
-  "vital_fill_rate": 0.9322019798685633,
-  "capacity_use": 0.976364966555184
+  "vital_stockout_days": 52,
+  "weighted_stockout_days": 2526,
+  "fill_rate": 0.8554162789424709,
+  "vital_fill_rate": 0.9856501123034689,
+  "capacity_use": 0.9835284280936455
  },
  {
   "factor": "Delay model",
   "level": "Assumed (default)",
   "seed": 46,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 262,
-  "weighted_stockout_days": 2915,
-  "fill_rate": 0.8560402868246757,
-  "vital_fill_rate": 0.9215123533815822,
-  "capacity_use": 0.9683005852842811
+  "vital_stockout_days": 54,
+  "weighted_stockout_days": 2625,
+  "fill_rate": 0.853248672614812,
+  "vital_fill_rate": 0.9845270776141752,
+  "capacity_use": 0.9755790133779265
  },
  {
   "factor": "Delay model",
@@ -1522,22 +1522,22 @@
   "level": "Weather-independent",
   "seed": 46,
   "policy": "Full system",
-  "vital_stockout_days": 217,
-  "weighted_stockout_days": 2798,
-  "fill_rate": 0.8558432317039795,
-  "vital_fill_rate": 0.9342816737376258,
-  "capacity_use": 0.9783507525083612
+  "vital_stockout_days": 45,
+  "weighted_stockout_days": 2555,
+  "fill_rate": 0.8521648694509826,
+  "vital_fill_rate": 0.9899342816737376,
+  "capacity_use": 0.9835305183946488
  },
  {
   "factor": "Delay model",
   "level": "Weather-independent",
   "seed": 46,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 261,
-  "weighted_stockout_days": 2964,
-  "fill_rate": 0.8525480321856698,
-  "vital_fill_rate": 0.918975126861326,
-  "capacity_use": 0.9699456521739132
+  "vital_stockout_days": 55,
+  "weighted_stockout_days": 2674,
+  "fill_rate": 0.8487930373857354,
+  "vital_fill_rate": 0.9855253306713252,
+  "capacity_use": 0.9755811036789298
  },
  {
   "factor": "Delay model",
@@ -1566,22 +1566,22 @@
   "level": "Severe",
   "seed": 46,
   "policy": "Full system",
-  "vital_stockout_days": 358,
-  "weighted_stockout_days": 3318,
-  "fill_rate": 0.8365099348623352,
-  "vital_fill_rate": 0.8854920555694202,
-  "capacity_use": 0.9579389632107026
+  "vital_stockout_days": 207,
+  "weighted_stockout_days": 2983,
+  "fill_rate": 0.8439542394219717,
+  "vital_fill_rate": 0.9351551451626321,
+  "capacity_use": 0.9736726588628762
  },
  {
   "factor": "Delay model",
   "level": "Severe",
   "seed": 46,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 411,
-  "weighted_stockout_days": 3442,
-  "fill_rate": 0.8359297170069516,
-  "vital_fill_rate": 0.8698111637966891,
-  "capacity_use": 0.9511057692307693
+  "vital_stockout_days": 247,
+  "weighted_stockout_days": 3027,
+  "fill_rate": 0.8459247906289342,
+  "vital_fill_rate": 0.922136261542301,
+  "capacity_use": 0.9679661371237458
  },
  {
   "factor": "Delay model",
@@ -1610,66 +1610,66 @@
   "level": "Assumed + 2 days late every time",
   "seed": 46,
   "policy": "Full system",
-  "vital_stockout_days": 388,
-  "weighted_stockout_days": 3328,
-  "fill_rate": 0.8427938037112048,
-  "vital_fill_rate": 0.8778803760086515,
-  "capacity_use": 0.9665489130434782
+  "vital_stockout_days": 195,
+  "weighted_stockout_days": 2954,
+  "fill_rate": 0.8471947014067546,
+  "vital_fill_rate": 0.9429747941103069,
+  "capacity_use": 0.9786726588628764
  },
  {
   "factor": "Delay model",
   "level": "Assumed + 2 days late every time",
   "seed": 46,
   "policy": "Full system, no weather buffer",
-  "vital_stockout_days": 428,
-  "weighted_stockout_days": 3421,
-  "fill_rate": 0.8421916908424106,
-  "vital_fill_rate": 0.8647367107561766,
-  "capacity_use": 0.9604055183946489
+  "vital_stockout_days": 217,
+  "weighted_stockout_days": 3051,
+  "fill_rate": 0.8463298483770322,
+  "vital_fill_rate": 0.9374012145412195,
+  "capacity_use": 0.9716032608695652
  },
  {
   "factor": "Weather buffer",
   "level": "x0",
   "seed": 46,
   "policy": "Full system",
-  "vital_stockout_days": 262,
-  "weighted_stockout_days": 2915,
-  "fill_rate": 0.8560402868246757,
-  "vital_fill_rate": 0.9215123533815822,
-  "capacity_use": 0.9683005852842811
+  "vital_stockout_days": 54,
+  "weighted_stockout_days": 2625,
+  "fill_rate": 0.853248672614812,
+  "vital_fill_rate": 0.9845270776141752,
+  "capacity_use": 0.9755790133779265
  },
  {
   "factor": "Weather buffer",
   "level": "x0.5",
   "seed": 46,
   "policy": "Full system",
-  "vital_stockout_days": 242,
-  "weighted_stockout_days": 2843,
-  "fill_rate": 0.8578028354042366,
-  "vital_fill_rate": 0.9277514349887697,
-  "capacity_use": 0.9732253344481606
+  "vital_stockout_days": 53,
+  "weighted_stockout_days": 2556,
+  "fill_rate": 0.8550002736876676,
+  "vital_fill_rate": 0.9855669245487064,
+  "capacity_use": 0.9808005852842809
  },
  {
   "factor": "Weather buffer",
   "level": "x1",
   "seed": 46,
   "policy": "Full system",
-  "vital_stockout_days": 225,
-  "weighted_stockout_days": 2773,
-  "fill_rate": 0.8591165362088784,
-  "vital_fill_rate": 0.9322019798685633,
-  "capacity_use": 0.976364966555184
+  "vital_stockout_days": 52,
+  "weighted_stockout_days": 2526,
+  "fill_rate": 0.8554162789424709,
+  "vital_fill_rate": 0.9856501123034689,
+  "capacity_use": 0.9835284280936455
  },
  {
   "factor": "Weather buffer",
   "level": "x2",
   "seed": 46,
   "policy": "Full system",
-  "vital_stockout_days": 213,
-  "weighted_stockout_days": 2852,
-  "fill_rate": 0.8522524495046253,
-  "vital_fill_rate": 0.936486149238832,
-  "capacity_use": 0.9753344481605352
+  "vital_stockout_days": 52,
+  "weighted_stockout_days": 2620,
+  "fill_rate": 0.8490448300399585,
+  "vital_fill_rate": 0.9856501123034689,
+  "capacity_use": 0.982318143812709
  },
  {
   "factor": "Service levels (z)",
@@ -1686,7 +1686,7 @@
   "factor": "Service levels (z)",
   "level": "x0",
   "seed": 46,
-  "policy": "Full system",
+  "policy": "Full system, normal safety stock",
   "vital_stockout_days": 253,
   "weighted_stockout_days": 3077,
   "fill_rate": 0.8444140347035962,
@@ -1708,12 +1708,12 @@
   "factor": "Service levels (z)",
   "level": "x0.5",
   "seed": 46,
-  "policy": "Full system",
-  "vital_stockout_days": 234,
-  "weighted_stockout_days": 2892,
-  "fill_rate": 0.8537632054299633,
-  "vital_fill_rate": 0.9309541635471259,
-  "capacity_use": 0.9696341973244146
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 184,
+  "weighted_stockout_days": 2867,
+  "fill_rate": 0.8510263287536264,
+  "vital_fill_rate": 0.9491306879627319,
+  "capacity_use": 0.9692809364548495
  },
  {
   "factor": "Service levels (z)",
@@ -1730,12 +1730,12 @@
   "factor": "Service levels (z)",
   "level": "x1",
   "seed": 46,
-  "policy": "Full system",
-  "vital_stockout_days": 225,
-  "weighted_stockout_days": 2773,
-  "fill_rate": 0.8591165362088784,
-  "vital_fill_rate": 0.9322019798685633,
-  "capacity_use": 0.976364966555184
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 121,
+  "weighted_stockout_days": 2685,
+  "fill_rate": 0.8535661503092671,
+  "vital_fill_rate": 0.9668496797271442,
+  "capacity_use": 0.976352424749164
  },
  {
   "factor": "Service levels (z)",
@@ -1752,11 +1752,11 @@
   "factor": "Service levels (z)",
   "level": "x1.5",
   "seed": 46,
-  "policy": "Full system",
-  "vital_stockout_days": 210,
-  "weighted_stockout_days": 2637,
-  "fill_rate": 0.8644260769609722,
-  "vital_fill_rate": 0.936153398219782,
-  "capacity_use": 0.982614966555184
+  "policy": "Full system, normal safety stock",
+  "vital_stockout_days": 91,
+  "weighted_stockout_days": 2600,
+  "fill_rate": 0.855514806502819,
+  "vital_fill_rate": 0.9783711837617503,
+  "capacity_use": 0.9824686454849499
  }
 ]

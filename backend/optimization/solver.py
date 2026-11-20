@@ -10,11 +10,20 @@ The objective is solved in four stages (lexicographic optimization), each
 locked before the next is solved, so a later stage can never undo an earlier
 one:
 
-    1. vital tier:          minimize the worst risk-weighted stockout-days
-    2. essential tier:      same
-    3. non-essential tier:  same
-    4. safety stock:        minimize criticality- and risk-weighted shortfall
-                            below the full target, with leftover capacity
+    1.  vital tier:          minimize the worst risk-weighted stockout-days
+    1b. vital safety stock:  minimize the worst risk-weighted shortfall below the
+                             FULL target (incl. safety stock), vital items only
+    2.  essential tier:      minimize the worst risk-weighted stockout-days
+    3.  non-essential tier:  same
+    4.  safety stock:        minimize criticality- and risk-weighted shortfall
+                             below the full target, with leftover capacity
+
+Stage 1b was added after the SCRUM-53 evaluation: without it, vital safety
+stock only came in stage 4, after the lower tiers' expected demand, so under
+tight capacity it was the first thing given up and vital items ran out whenever
+demand beat the forecast - a classical base-stock policy had fewer vital
+stockouts. SolverSettings(protect_vital_safety_stock=False) restores the
+original order (used to compare the two in the evaluation).
 
 Why staged rather than one weighted sum: a scratch solve during SCRUM-45 showed
 a single weighted sum fully stocking light non-essential bandages while vital
@@ -75,6 +84,9 @@ class SupplyInput:
     demand_std: float = 0.0  # sigma(f,p), units/day
     stockout_probability: float | None = None  # pi(f,p); None -> 0, flagged
     reorder_point: float | None = None  # explanation context only (SCRUM-49); solver ignores it
+    # Safety stock in units, from a learned demand quantile (forecasting/quantile.py). None = the
+    # normal approximation z_tier x sigma x sqrt(H). Must be >= 0.
+    safety_stock_units: float | None = None
 
 
 @dataclass(frozen=True)
@@ -86,6 +98,8 @@ class SolverSettings:
     time_limit_seconds: int = 30
     # Optional override of SERVICE_LEVEL_Z per tier (sensitivity analysis, SCRUM-53); None = defaults.
     service_level_z: dict | None = None
+    # Stage 1b: cover vital safety stock before any lower tier's expected demand. False = original SCRUM-45 order.
+    protect_vital_safety_stock: bool = True
 
 
 @dataclass
@@ -184,6 +198,7 @@ def _validate(facilities, supplies, settings):
         if supply.unit_weight_kg <= 0:
             raise OptimizationInputError(f"{label}: unit_weight_kg must be > 0, got {supply.unit_weight_kg}.")
         _require_number(supply.stockout_probability, f"{label}: stockout_probability", allow_none=True, minimum=0)
+        _require_number(supply.safety_stock_units, f"{label}: safety_stock_units", allow_none=True, minimum=0)
         if supply.stockout_probability is not None and supply.stockout_probability > 1:
             raise OptimizationInputError(
                 f"{label}: stockout_probability must be between 0 and 1, got {supply.stockout_probability}."
@@ -249,7 +264,10 @@ def optimize_shipments(facilities, supplies, settings=None):
         facility = facility_by_name[supply.facility]
         coverage = coverage_days(settings.review_period_days, facility.lead_time_days, facility.delay_buffer_days)
         protection = supply.daily_demand * coverage
-        target = protection + safety_stock(supply.criticality, supply.demand_std, coverage, settings.service_level_z)
+        if supply.safety_stock_units is not None:
+            target = protection + supply.safety_stock_units
+        else:
+            target = protection + safety_stock(supply.criticality, supply.demand_std, coverage, settings.service_level_z)
         rows.append({
             "supply": supply,
             "pi": pi,
@@ -290,6 +308,14 @@ def optimize_shipments(facilities, supplies, settings=None):
                 model += worst >= r["risk_weight"] * r["o"] / r["supply"].daily_demand
             total = pulp.lpSum(r["risk_weight"] * r["o"] / r["supply"].daily_demand for r in tier_rows)
             _solve_stage(model, worst + settings.epsilon * total, settings, tier)
+
+            if tier == "vital" and settings.protect_vital_safety_stock:
+                # Stage 1b: same min-max form, on the shortfall below the full target (t, not o).
+                worst_ss = pulp.LpVariable("worst_vital_safety_stock", lowBound=0)
+                for r in tier_rows:
+                    model += worst_ss >= r["risk_weight"] * r["t"] / r["supply"].daily_demand
+                total_ss = pulp.lpSum(r["risk_weight"] * r["t"] / r["supply"].daily_demand for r in tier_rows)
+                _solve_stage(model, worst_ss + settings.epsilon * total_ss, settings, "vital_safety_stock")
 
         # Stage 4: rebuild safety stock with whatever capacity is left.
         safety = pulp.lpSum(

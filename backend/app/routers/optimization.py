@@ -50,10 +50,10 @@ def optimize(
     data: OptimizeRequest,
     db: Annotated[Session, Depends(get_db)],
 ):
-    facilities, supplies, input_notes = build_optimizer_inputs(db)
-
     settings_overrides = data.model_dump(exclude_none=True)
     settings = SolverSettings(**settings_overrides)
+
+    facilities, supplies, input_notes = build_optimizer_inputs(db, settings.review_period_days)
 
     try:
         result = optimize_shipments(facilities, supplies, settings)
