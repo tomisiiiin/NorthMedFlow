@@ -911,10 +911,14 @@ recorded days, not calendar days - same root cause as D3, left as-is because it 
     barely - confirming the cause above.
   - Full backend suite: 301 passed.
 
-**Not done yet:** the clearest optimizer improvement is to protect vital safety stock before lower tiers' expected
-demand (e.g. use the full target, not just the protection target, in the vital stage) - needs a team decision since it
-changes the SCRUM-45 formulation. Kept the stockout-risk model in the optimizer (team decision, 2026-11-20). The delay
-model is a placeholder until real carrier delay data exists.
+- **Optimizer fix (branch `feat/optimizer-protect-vital-safety-stock`):** added stage 1b, covering vital safety stock
+  right after vital expected demand. The full system now has fewer vital AND weighted stockout-days than base-stock in
+  all 9 settings and every seed (e.g. 100 vs 121 vital at 80% capacity), and vital stockouts no longer rise as capacity
+  shrinks. Trade-off: 0.2-0.9 percentage points less fill rate than the original order. The original order stays
+  available (`protect_vital_safety_stock=False`) and is reported as a variant. Full suite: 304 passed.
+
+**Not done yet:** kept the stockout-risk model in the optimizer (team decision, 2026-11-20); it still doesn't change
+the plan. The delay model is a placeholder until real carrier delay data exists.
 
 ---
 

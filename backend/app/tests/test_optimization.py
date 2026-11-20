@@ -297,3 +297,45 @@ def test_duplicate_supply_is_rejected():
 def test_no_facilities_is_rejected():
     with pytest.raises(OptimizationInputError, match="At least one facility"):
         optimize_shipments([], SAMPLE_SUPPLIES)
+
+
+class TestVitalSafetyStockStage:
+    """
+    Stage 1b (added after the SCRUM-53 evaluation): vital safety stock is covered before
+    any lower tier's expected demand. Hand-checkable: 10 kg, coverage 7 + 3 = 10 days.
+
+        IV bags (vital):   1/day, sigma 2, 10 in stock -> expected demand covered (10),
+                           full target 10 + 1.65 x 2 x sqrt(10) = 20.4 -> wants 11 more
+        Gloves (essential): 1/day, sigma 0, 0 in stock  -> 10 short of expected demand
+    Original order: gloves' expected demand (stage 2) beats IV safety stock (stage 4) -> 0 IV, 10 gloves.
+    New order: IV safety stock (stage 1b) comes first -> 10 IV, 0 gloves.
+    """
+
+    facilities = [FacilityInput("Clinic", capacity_kg=10, lead_time_days=3)]
+    supplies = [
+        SupplyInput("Clinic", "IV bags", "vital", daily_demand=1, stock_on_hand=10, unit_weight_kg=1,
+                    demand_std=2, stockout_probability=0.5),
+        SupplyInput("Clinic", "Gloves", "essential", daily_demand=1, stock_on_hand=0, unit_weight_kg=1,
+                    stockout_probability=0.5),
+    ]
+
+    def _quantities(self, **settings):
+        result = optimize_shipments(self.facilities, self.supplies, SolverSettings(**settings))
+        return {a.product: a.quantity for a in result.allocations}
+
+    def test_vital_safety_stock_comes_before_lower_tiers_expected_demand(self):
+        assert self._quantities() == {"IV bags": 10, "Gloves": 0}
+
+    def test_original_order_is_still_available_for_comparison(self):
+        assert self._quantities(protect_vital_safety_stock=False) == {"IV bags": 0, "Gloves": 10}
+
+    def test_vital_expected_demand_still_comes_before_vital_safety_stock(self):
+        """With a vital item short of its expected demand too, that shortfall is covered first."""
+        supplies = [
+            SupplyInput("Clinic", "IV bags", "vital", daily_demand=1, stock_on_hand=10, unit_weight_kg=1, demand_std=2),
+            SupplyInput("Clinic", "Saline", "vital", daily_demand=1, stock_on_hand=0, unit_weight_kg=1),
+        ]
+        result = optimize_shipments(self.facilities, supplies, SolverSettings())
+        quantities = {a.product: a.quantity for a in result.allocations}
+
+        assert quantities == {"IV bags": 0, "Saline": 10}
