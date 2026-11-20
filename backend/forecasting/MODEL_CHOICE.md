@@ -51,3 +51,22 @@ comparison if/when real usage data becomes available.
 `forecasting.models.train_linear_regression` / `train_xgboost` are kept (not deleted) since
 they're valuable to show the comparison was actually done, and as a baseline to re-check
 against if real usage data ever replaces the synthetic set.
+
+## Update: learned demand quantiles for safety stock
+
+The moving average above is still the **point** forecast (expected demand). Safety stock - how much extra to hold so
+a vital item covers 95% of outcomes - used the textbook normal approximation z x sigma x sqrt(H). On held-out days it
+fell well short of its promise: the "95%" level for vital items covered only about 75-78% of real outcomes, because
+demand drifts and spikes instead of being normal and stationary.
+
+`forecasting/quantile.py` now learns those quantiles directly: one XGBoost model with the quantile loss predicts the
+80th / 90th / 95th percentile of demand over the coverage period (non-essential / essential / vital), trained on all
+items at once by predicting future demand relative to each item's recent average. Its tails are then **conformally
+calibrated** on the most recent quarter of the history (conformalized quantile regression), because an uncalibrated
+quantile model also came out too narrow on new data.
+
+Held-out result (`python -m scripts.evaluate_quantiles`, 5 seeds x 3 noise levels): vital coverage 94-95% against
+the 95% target (normal approximation: 75-78%), and 31-55% lower pinball loss for every tier in every seed. In the
+policy simulation it cuts vital stockout-days by roughly 60%. The optimizer now uses it in production
+(`optimization/inputs.py`); items with under 28 days of history keep the normal approximation, with a note.
+Full tables: "Safety stock" in `docs/policy-evaluation.md`.

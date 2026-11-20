@@ -157,3 +157,76 @@ class TestOptimizeEndpoint:
             app.dependency_overrides.pop(get_db, None)
 
         assert response.status_code == 403
+
+
+def seed_long_history(db_session, products=4, days=120):
+    """Several items with 120 days of varying usage - enough to train the demand-quantile model."""
+    facility = Facility(name="Churchill Health Centre", community="Churchill", province_territory="Manitoba",
+                        weekly_shipment_capacity_kg=5000.0)
+    db_session.add(facility)
+    db_session.flush()
+    departure = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    shipment = Shipment(facility_id=facility.id, status="delivered", planned_departure=departure,
+                        expected_arrival=departure + timedelta(days=6), actual_arrival=departure + timedelta(days=6))
+    db_session.add(shipment)
+    db_session.flush()
+
+    seeded = []
+    for i in range(products):
+        product = MedicalProduct(name=f"Item {i}", category="PPE", criticality="vital", unit="boxes",
+                                 unit_weight_kg=1.0)
+        db_session.add(product)
+        db_session.flush()
+        db_session.add(Inventory(facility_id=facility.id, product_id=product.id, quantity_on_hand=30))
+        db_session.add(ShipmentItem(shipment_id=shipment.id, product_id=product.id, quantity=50))
+        db_session.add_all([
+            UsageRecord(facility_id=facility.id, product_id=product.id, usage_date=date(2026, 1, 1) + timedelta(days=d),
+                        quantity_used=10 + (d * (i + 3)) % 9)
+            for d in range(days)
+        ])
+        seeded.append(product)
+    db_session.commit()
+    return facility, seeded
+
+
+class TestLearnedSafetyStock:
+    def test_plan_uses_the_learned_quantile_safety_stock(self, client, db_session):
+        """Full target - expected demand = the model's 95% quantile over H, minus forecast x H."""
+        from forecasting.quantile import TIER_QUANTILE
+        from risk.dataset import load_usage_series
+        from risk.predictor import get_quantile_model
+
+        facility, products = seed_long_history(db_session)
+
+        body = client.post("/optimize/", json={}).json()
+
+        model = get_quantile_model(db_session)
+        series = load_usage_series(db_session)
+        for allocation in body["allocations"]:
+            history = series[(facility.id, uuid.UUID(allocation["product_id"]))]
+            horizon = allocation["coverage_days"]
+            expected = max(0.0, model.total_demand_quantile(history, horizon, TIER_QUANTILE["vital"])
+                           - sum(history[-7:]) / 7 * horizon)
+            assert allocation["full_target"] - allocation["protection_target"] == pytest.approx(expected, rel=1e-6)
+        assert not any("normal approximation" in note for note in body["notes"])
+
+    def test_review_period_override_changes_the_learned_horizon(self, client, db_session):
+        seed_long_history(db_session)
+
+        default = client.post("/optimize/", json={}).json()["allocations"][0]
+        longer = client.post("/optimize/", json={"review_period_days": 14}).json()["allocations"][0]
+
+        assert longer["coverage_days"] == default["coverage_days"] + 7
+        assert longer["full_target"] > default["full_target"]
+
+    def test_short_history_falls_back_to_the_normal_formula_with_a_note(self, client, db_session):
+        """20 days of history (seed_scenario): under 28 days, so z x sigma x sqrt(H) is used and noted."""
+        seed_scenario(db_session, quantity_on_hand=10)
+
+        body = client.post("/optimize/", json={}).json()
+
+        assert any("under 28 days of usage history, safety stock uses the normal approximation" in note
+                   for note in body["notes"])
+        allocation = body["allocations"][0]
+        # Constant usage: sigma = 0, so the normal formula adds no safety stock.
+        assert allocation["full_target"] == pytest.approx(allocation["protection_target"])

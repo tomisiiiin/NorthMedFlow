@@ -52,10 +52,31 @@ def _get_classifier(db: Session):
     return _cached_classifier
 
 
+_cached_quantile_model = None
+
+
+def get_quantile_model(db: Session):
+    """
+    The learned demand-quantile model (forecasting/quantile.py) behind the optimizer's safety
+    stock, trained on every item's usage history on first use and then reused - same caching as
+    the classifier. Raises PredictionNotAvailable when there isn't enough history yet.
+    """
+    global _cached_quantile_model
+    if _cached_quantile_model is None:
+        from forecasting.quantile import train_quantile_model
+
+        model = train_quantile_model(list(load_usage_series(db).values()))
+        if model is None:
+            raise PredictionNotAvailable("Not enough usage history yet to learn demand quantiles.")
+        _cached_quantile_model = model
+    return _cached_quantile_model
+
+
 def reset_classifier_cache():
-    """For tests, and for picking up fresh data without a full server restart."""
-    global _cached_classifier
+    """For tests, and for picking up fresh data without a full server restart. Resets every cached model."""
+    global _cached_classifier, _cached_quantile_model
     _cached_classifier = None
+    _cached_quantile_model = None
 
 
 class PredictionNotAvailable(Exception):
