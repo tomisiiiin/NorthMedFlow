@@ -897,7 +897,7 @@ evaluation) per Milestone 5. The "pack"/"box" pluralization gap in the explanati
   Wired into production (`/optimize`; items under 28 days of history keep the formula, with a note).
   **Final evaluation:** the full system has 37-44 vital stockout-days vs 121-127 for base-stock and 264-280 for V1, and
   beats base-stock on vital, weighted and fill rate in every setting and seed. Learned safety stock alone cut vital
-  stockouts ~60%. The weather buffer now adds little (8-11 vital days, mixed elsewhere). Full suite: 316 passed.
+  stockouts ~60%. The weather buffer now adds little (8-11 vital days, mixed elsewhere). Full suite: 319 passed.
 
 **Not done yet:** kept the stockout-risk model in the optimizer (team decision, 2026-11-20); it still doesn't change
 the plan. The delay model is a placeholder until real carrier delay data exists. The weather buffer could be reduced
