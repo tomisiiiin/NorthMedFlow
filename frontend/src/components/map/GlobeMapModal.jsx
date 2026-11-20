@@ -88,6 +88,28 @@ function computeProvinceStatuses(summaries) {
   return byProvince
 }
 
+// The globe's canvas backdrop (the empty space around the sphere) and the
+// panel framing it are the modal "chrome," not the map itself, so unlike
+// the sphere's land/status colors below (deliberately fixed), these two
+// are allowed to follow eye protection mode - tracked here rather than
+// passed down as a prop since the toggle lives in Layout.jsx, two
+// components away, and just flips a data-theme attribute on <html>.
+function useIsDarkTheme() {
+  const [isDark, setIsDark] = useState(
+    () => document.documentElement.dataset.theme === 'dark',
+  )
+
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      setIsDark(document.documentElement.dataset.theme === 'dark')
+    })
+    observer.observe(document.documentElement, { attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
+  }, [])
+
+  return isDark
+}
+
 function useElementSize() {
   const ref = useRef(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -174,10 +196,14 @@ function GlobeLegend() {
   )
 }
 
+const GLOBE_BACKDROP = { light: '#eef2f5', dark: '#0f1a24' }
+
 function GlobeMapModal({ summaries, onClose }) {
   const [containerRef, { width, height }] = useElementSize()
   const globeRef = useRef(null)
   const [selectedId, setSelectedId] = useState(null)
+  const isDark = useIsDarkTheme()
+  const backdrop = isDark ? GLOBE_BACKDROP.dark : GLOBE_BACKDROP.light
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -238,7 +264,10 @@ function GlobeMapModal({ summaries, onClose }) {
       aria-label="Interactive community globe"
       className="fixed inset-0 z-50 bg-black/60"
     >
-      <div className="absolute inset-4 overflow-hidden rounded-xl bg-[#eef2f5] sm:inset-8">
+      <div
+        className="absolute inset-4 overflow-hidden rounded-xl sm:inset-8"
+        style={{ backgroundColor: backdrop }}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -258,7 +287,7 @@ function GlobeMapModal({ summaries, onClose }) {
               globeImageUrl={null}
               globeMaterial={globeMaterial}
               showAtmosphere={false}
-              backgroundColor="#eef2f5"
+              backgroundColor={backdrop}
               polygonsData={allPolygons}
               polygonCapColor={(d) => {
                 const status = provinceStatuses.get(normalizeProvinceName(d.properties.name))
