@@ -84,6 +84,9 @@ class SupplyInput:
     demand_std: float = 0.0  # sigma(f,p), units/day
     stockout_probability: float | None = None  # pi(f,p); None -> 0, flagged
     reorder_point: float | None = None  # explanation context only (SCRUM-49); solver ignores it
+    # Safety stock in units, from a learned demand quantile (forecasting/quantile.py). None = the
+    # normal approximation z_tier x sigma x sqrt(H). Must be >= 0.
+    safety_stock_units: float | None = None
 
 
 @dataclass(frozen=True)
@@ -195,6 +198,7 @@ def _validate(facilities, supplies, settings):
         if supply.unit_weight_kg <= 0:
             raise OptimizationInputError(f"{label}: unit_weight_kg must be > 0, got {supply.unit_weight_kg}.")
         _require_number(supply.stockout_probability, f"{label}: stockout_probability", allow_none=True, minimum=0)
+        _require_number(supply.safety_stock_units, f"{label}: safety_stock_units", allow_none=True, minimum=0)
         if supply.stockout_probability is not None and supply.stockout_probability > 1:
             raise OptimizationInputError(
                 f"{label}: stockout_probability must be between 0 and 1, got {supply.stockout_probability}."
@@ -260,7 +264,10 @@ def optimize_shipments(facilities, supplies, settings=None):
         facility = facility_by_name[supply.facility]
         coverage = coverage_days(settings.review_period_days, facility.lead_time_days, facility.delay_buffer_days)
         protection = supply.daily_demand * coverage
-        target = protection + safety_stock(supply.criticality, supply.demand_std, coverage, settings.service_level_z)
+        if supply.safety_stock_units is not None:
+            target = protection + supply.safety_stock_units
+        else:
+            target = protection + safety_stock(supply.criticality, supply.demand_std, coverage, settings.service_level_z)
         rows.append({
             "supply": supply,
             "pi": pi,

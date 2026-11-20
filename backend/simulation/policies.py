@@ -23,6 +23,8 @@ import math
 import pandas as pd
 
 from app.scoring import PriorityInput, score_supply
+from forecasting.quantile import MIN_HISTORY_DAYS as QUANTILE_MIN_HISTORY_DAYS
+from forecasting.quantile import TIER_QUANTILE, train_quantile_model
 from optimization.inputs import DELAY_BUFFER_DAYS, _demand_std, _forecast_demand
 from optimization.solver import (
     SERVICE_LEVEL_Z,
@@ -213,18 +215,44 @@ class FullSystemPolicy:
     """
 
     def __init__(self, use_risk_model=True, use_weather=True, name=None, risk_label="outcome",
-                 buffer_scale=1.0, service_level_scale=1.0, protect_vital_safety_stock=True):
+                 buffer_scale=1.0, service_level_scale=1.0, protect_vital_safety_stock=True,
+                 safety_stock="quantile"):
         self.use_risk_model = use_risk_model
         self.use_weather = use_weather
         self.buffer_scale = buffer_scale  # sensitivity: multiplies the 0/2/5/2-day weather buffer table
         self.service_level_scale = service_level_scale  # sensitivity: multiplies the tier z values
         self.protect_vital_safety_stock = protect_vital_safety_stock  # False = original SCRUM-45 stage order
+        if safety_stock not in ("normal", "quantile"):
+            raise ValueError("safety_stock must be 'normal' or 'quantile'")
+        self.safety_stock = safety_stock  # "quantile": learned demand quantiles instead of z x sigma x sqrt(H)
+        self.quantile_model = None
         self.risk_label = risk_label  # "outcome" (production) or "rule" (the original label)
         self.name = name or "Full system"
         self.classifier = None
 
     def prepare(self, views):
         self.classifier = train_stockout_classifier(views, self.risk_label) if self.use_risk_model else None
+        if self.safety_stock == "quantile":
+            self.quantile_model = train_quantile_model(
+                [view.history[item.product] for view in views for item in view.items]
+            )
+
+    def _quantile_safety_stock(self, context, histories, delay_buffer) -> dict:
+        """Safety stock per item = learned tier quantile of demand over H, minus the point forecast x H."""
+        if self.quantile_model is None:
+            return {}
+        horizon = context.review_period_days + context.lead_time_days + delay_buffer
+        requests, products = [], []
+        for item in context.items:
+            history = histories[item.product]
+            if len(history) >= QUANTILE_MIN_HISTORY_DAYS and sum(history[-7:]) > 0:
+                requests.append((history, horizon, TIER_QUANTILE[item.criticality]))
+                products.append(item.product)
+        quantiles = self.quantile_model.total_demand_quantiles(requests)
+        return {
+            product: max(0.0, q - _forecast_demand(histories[product]) * horizon)
+            for product, q in zip(products, quantiles)
+        }
 
     def _probabilities(self, context, histories) -> dict:
         if self.classifier is None:
@@ -265,6 +293,8 @@ class FullSystemPolicy:
             delay_buffer_days=delay_buffer,
             transport_risk_level=level,
         )
+        learned_safety = (self._quantile_safety_stock(context, histories, delay_buffer)
+                          if self.safety_stock == "quantile" else {})
         supplies = []
         for item in context.items:
             history = histories[item.product]
@@ -279,6 +309,7 @@ class FullSystemPolicy:
                 unit_weight_kg=item.unit_weight_kg,
                 demand_std=_demand_std(history, [], item.product),
                 stockout_probability=probabilities.get(item.product),
+                safety_stock_units=learned_safety.get(item.product),
             ))
 
         settings = SolverSettings(
@@ -301,5 +332,6 @@ def default_policies():
         FullSystemPolicy(use_risk_model=False, name="Full system, no stockout-risk model"),
         FullSystemPolicy(risk_label="rule", name="Full system, rule-label risk model"),
         FullSystemPolicy(protect_vital_safety_stock=False, name="Full system, original stage order"),
+        FullSystemPolicy(safety_stock="normal", name="Full system, normal safety stock"),
         FullSystemPolicy(use_weather=False, name="Full system, no weather buffer"),
     ]

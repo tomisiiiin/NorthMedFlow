@@ -83,6 +83,15 @@ $$SS_{f,p} = z_{k(p)} \, \sigma_{f,p} \sqrt{H_f}, \qquad z_{\text{vital}} = 1.65
 
 These z values correspond to roughly 95%, 90% and 80% cycle service levels.
 
+**Update (after the SCRUM-53 evaluation): learned safety stock.** On held-out data the formula above delivered far
+less than its nominal service level (about 75-78% coverage for vital items against 95%), because demand is not normal
+and stationary. Safety stock is now learned directly when an item has at least 28 days of history:
+
+$$SS_{f,p} = \max\left(0,\; Q_{q_{k(p)}}\!\left(\textstyle\sum_{\text{next } H_f \text{ days}} \text{demand}\right) - d_{f,p} H_f\right), \qquad q_{\text{vital}} = 0.95,\; q_{\text{essential}} = 0.90,\; q_{\text{non\_essential}} = 0.80$$
+
+where Q is a conformally calibrated XGBoost quantile model (`forecasting/quantile.py`). The service levels are the same
+ones the z values stood for; the model just meets them. Items with less history keep the z formula above.
+
 **Full target** (protection plus safety stock):
 
 $$T_{f,p} = D_{f,p} + SS_{f,p}$$
