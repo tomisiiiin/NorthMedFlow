@@ -229,10 +229,22 @@ function CanadaMap({
 
       {hovered && !compact && (
         <div
-          className="pointer-events-none absolute z-10 w-60 -translate-x-1/2 rounded-md border border-line bg-panel p-3 text-sm shadow-lg"
+          className="pointer-events-none absolute z-10 w-60 rounded-md border border-line bg-panel p-3 text-sm shadow-lg"
           style={{
             left: `${(hovered.x / MAP_WIDTH) * 100}%`,
             top: `calc(${(hovered.y / MAP_HEIGHT) * 100}% + 22px)`,
+            // Centering the tooltip on the pin (translateX(-50%)) pushes it
+            // half its own width past the map's edge for a pin near either
+            // side (Whitehorse, the westernmost community, does this) -
+            // the parent has overflow-hidden, so that half gets clipped
+            // instead of just overflowing visibly. Anchor to whichever side
+            // has room once a pin gets close enough to an edge.
+            transform:
+              hovered.x / MAP_WIDTH < 0.12
+                ? 'translateX(0%)'
+                : hovered.x / MAP_WIDTH > 0.88
+                  ? 'translateX(-100%)'
+                  : 'translateX(-50%)',
           }}
         >
           <div className="flex items-start justify-between gap-2">

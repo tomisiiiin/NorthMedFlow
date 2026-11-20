@@ -7,6 +7,7 @@ import {
 } from '../api/client'
 import CanadaMap from '../components/map/CanadaMap'
 import GlobeMapModal from '../components/map/GlobeMapModal'
+import AnimatedNumber from '../components/AnimatedNumber'
 import CoverageGauge from '../components/CoverageGauge'
 import { MlPredictionPanel, TransportRiskBadge } from '../components/MlPredictions'
 import PageHeader from '../components/PageHeader'
@@ -23,7 +24,40 @@ import {
   getItemStatus,
 } from '../lib/supplyStatus'
 
-const TABLE_PREVIEW_ROWS = 15
+const PAGE_SIZE = 50
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">
+        Loading dashboard...
+      </span>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-2">
+          <div className="skeleton h-8 w-40" />
+          <div className="skeleton h-4 w-80" />
+        </div>
+      </div>
+      <div className="rounded-lg border border-line bg-panel p-5 sm:p-6">
+        <div className="skeleton h-6 w-96 max-w-full" />
+        <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <div className="grid grid-cols-4 gap-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="skeleton h-14" />
+            ))}
+          </div>
+          <div className="skeleton h-14" />
+        </div>
+      </div>
+      <div className="skeleton h-20" />
+      <div className="grid gap-4 lg:grid-cols-12">
+        <div className="skeleton h-96 lg:col-span-8" />
+        <div className="skeleton h-96 lg:col-span-4" />
+      </div>
+      <div className="skeleton h-64" />
+    </div>
+  )
+}
 
 function headline(summaries) {
   const total = summaries.length
@@ -47,7 +81,7 @@ function StatusOverview({ summaries, itemCounts, totals }) {
   return (
     <section
       aria-label="Status overview"
-      className="rounded-lg border border-line bg-panel p-5 sm:p-6"
+      className="rise-in rounded-lg border border-line bg-panel p-5 sm:p-6"
     >
       <p className="max-w-3xl text-xl font-medium leading-snug text-ink">
         {headline(summaries)}
@@ -65,7 +99,7 @@ function StatusOverview({ summaries, itemCounts, totals }) {
               >
                 <dt className="text-xs text-ink-soft">{STATUS_META[s].label}</dt>
                 <dd className="figures text-3xl font-semibold leading-tight">
-                  {communityCounts[s]}
+                  <AnimatedNumber value={communityCounts[s]} />
                 </dd>
               </div>
             ))}
@@ -82,7 +116,9 @@ function StatusOverview({ summaries, itemCounts, totals }) {
             {STATUS_ORDER.map((s) => (
               <li key={s} className="flex items-center gap-1.5">
                 <StatusDot status={s} size={8} />
-                <span className="font-semibold">{itemCounts[s]}</span>
+                <span className="font-semibold">
+                  <AnimatedNumber value={itemCounts[s]} />
+                </span>
                 <span className="text-ink-soft">{STATUS_META[s].label.toLowerCase()}</span>
               </li>
             ))}
@@ -94,7 +130,9 @@ function StatusOverview({ summaries, itemCounts, totals }) {
         {totals.map(({ label, value }) => (
           <div key={label} className="flex items-baseline gap-2">
             <dt className="text-ink-soft">{label}</dt>
-            <dd className="figures text-lg font-semibold">{value}</dd>
+            <dd className="figures text-lg font-semibold">
+              <AnimatedNumber value={value} />
+            </dd>
           </div>
         ))}
       </dl>
@@ -108,8 +146,14 @@ function ShipFirstCallout({ item }) {
   return (
     <section
       aria-label="Ship first"
-      className="rounded-lg border-l-4 bg-panel shadow-sm"
-      style={{ borderColor: STATUS_META[status].color }}
+      className={`rise-in rounded-lg border-l-4 bg-panel shadow-sm ${
+        status === 'critical' ? 'breathe' : ''
+      }`}
+      style={{
+        borderColor: STATUS_META[status].color,
+        animationDelay: '80ms',
+        '--glow-color': STATUS_META[status].color,
+      }}
     >
       <div className="flex flex-wrap items-center gap-x-10 gap-y-3 px-5 py-4">
         <div className="min-w-0">
@@ -166,8 +210,8 @@ function CommunityRoster({ summaries, selectedId, onSelect }) {
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onSelect(isSelected ? null : c.id)}
-                className={`w-full border-l-4 px-4 py-3 text-left transition-colors ${
-                  isSelected ? 'bg-paper' : 'hover:bg-paper/60'
+                className={`w-full border-l-4 px-4 py-3 text-left transition-all duration-150 ${
+                  isSelected ? 'bg-paper' : 'hover:-translate-y-px hover:bg-paper/60 hover:shadow-sm'
                 }`}
                 style={{
                   borderColor: isSelected ? 'var(--color-ink)' : STATUS_META[c.status].color,
@@ -210,10 +254,10 @@ function FilterChip({ active, onClick, children }) {
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors ${
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-all duration-150 active:scale-95 ${
         active
-          ? 'border-ink bg-ink text-white'
-          : 'border-line bg-panel text-ink-soft hover:border-ink-faint hover:text-ink'
+          ? 'border-ink bg-ink text-paper'
+          : 'border-line bg-panel text-ink-soft hover:border-ink-faint hover:text-ink hover:-translate-y-px'
       }`}
     >
       {children}
@@ -244,7 +288,7 @@ function PriorityTable({ rows, scaleMax }) {
             return (
               <tr
                 key={`${item.facility_id}-${item.product_id}`}
-                className="border-t border-line/70 hover:bg-paper/60"
+                className="border-t border-line/70 transition-colors duration-150 hover:bg-paper/60"
               >
                 <td className="px-3 py-2.5 text-ink-soft">{item.priority_rank ?? '—'}</td>
                 <td className="px-3 py-2.5 font-sans">
@@ -294,8 +338,14 @@ function DashboardView() {
 
   const [selectedId, setSelectedId] = useState(null)
   const [statusFilter, setStatusFilter] = useState('all')
-  const [showAll, setShowAll] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [page, setPage] = useState(0)
   const [isGlobeOpen, setIsGlobeOpen] = useState(false)
+
+  // Any change to what's being filtered/searched can shrink the result set
+  // out from under the current page, so always land back on page 1 rather
+  // than risk showing an empty page that still has matches on an earlier one.
+  const goToFirstPage = () => setPage(0)
 
   const load = useCallback(() => {
     return Promise.all([
@@ -327,7 +377,7 @@ function DashboardView() {
   )
 
   if (loading) {
-    return <p className="text-ink-soft">Loading dashboard...</p>
+    return <DashboardSkeleton />
   }
 
   if (error) {
@@ -343,7 +393,7 @@ function DashboardView() {
             setLoading(true)
             load().finally(() => setLoading(false))
           }}
-          className="mt-3 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white"
+          className="mt-3 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper"
         >
           Try again
         </button>
@@ -366,9 +416,18 @@ function DashboardView() {
     statusFilter === 'all'
       ? scopedSupplies
       : scopedSupplies.filter((item) => getItemStatus(item) === statusFilter)
-  const visibleSupplies = showAll
-    ? filteredSupplies
-    : filteredSupplies.slice(0, TABLE_PREVIEW_ROWS)
+  const query = searchQuery.trim().toLowerCase()
+  const searchedSupplies = query
+    ? filteredSupplies.filter(
+        (item) =>
+          item.product_name?.toLowerCase().includes(query) ||
+          item.community?.toLowerCase().includes(query),
+      )
+    : filteredSupplies
+  const pageCount = Math.max(1, Math.ceil(searchedSupplies.length / PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const pageStart = currentPage * PAGE_SIZE
+  const visibleSupplies = searchedSupplies.slice(pageStart, pageStart + PAGE_SIZE)
 
   // One shared scale so the gauges compare down the table. Capped so one
   // well-stocked line doesn't squash every other bar to a sliver.
@@ -393,8 +452,22 @@ function DashboardView() {
           type="button"
           onClick={refresh}
           disabled={refreshing}
-          className="rounded-md border border-line bg-panel px-3 py-1.5 text-sm font-medium hover:border-ink-faint disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-1.5 text-sm font-medium transition-colors hover:border-ink-faint disabled:opacity-60"
         >
+          <svg
+            viewBox="0 0 16 16"
+            className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          >
+            <path
+              d="M13.5 8a5.5 5.5 0 1 1-1.6-3.87M13.5 2.5v3.2h-3.2"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
           {refreshing ? 'Refreshing…' : 'Refresh'}
         </button>
       </PageHeader>
@@ -411,7 +484,7 @@ function DashboardView() {
 
       {topPriority && <ShipFirstCallout item={topPriority} />}
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="rise-in grid gap-4 lg:grid-cols-12" style={{ animationDelay: '140ms' }}>
         <section
           aria-label="Community map"
           className="relative overflow-hidden rounded-lg border border-line bg-panel lg:col-span-8"
@@ -426,7 +499,10 @@ function DashboardView() {
           <CanadaMap
             communities={summaries}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={(id) => {
+              setSelectedId(id)
+              goToFirstPage()
+            }}
           />
         </section>
         <div className="lg:relative lg:col-span-4">
@@ -434,13 +510,16 @@ function DashboardView() {
             <CommunityRoster
               summaries={summaries}
               selectedId={selectedId}
-              onSelect={setSelectedId}
+              onSelect={(id) => {
+                setSelectedId(id)
+                goToFirstPage()
+              }}
             />
           </div>
         </div>
       </div>
 
-      <section>
+      <section className="rise-in" style={{ animationDelay: '200ms' }}>
         <div className="mb-3">
           <h2 className="text-xl font-semibold">Prioritized Supplies</h2>
           <p className="text-sm text-ink-soft">
@@ -461,29 +540,62 @@ function DashboardView() {
           <>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               {selected && (
-                <FilterChip active onClick={() => setSelectedId(null)}>
+                <FilterChip
+                  active
+                  onClick={() => {
+                    setSelectedId(null)
+                    goToFirstPage()
+                  }}
+                >
                   {selected.name}
                   <span aria-hidden="true">✕</span>
                   <span className="sr-only">Clear community filter</span>
                 </FilterChip>
               )}
-              <FilterChip active={statusFilter === 'all'} onClick={() => setStatusFilter('all')}>
+              <FilterChip
+                active={statusFilter === 'all'}
+                onClick={() => {
+                  setStatusFilter('all')
+                  goToFirstPage()
+                }}
+              >
                 All <span className="figures opacity-70">{scopedSupplies.length}</span>
               </FilterChip>
               {['critical', 'warning', 'stable'].map((s) => (
                 <FilterChip
                   key={s}
                   active={statusFilter === s}
-                  onClick={() => setStatusFilter(statusFilter === s ? 'all' : s)}
+                  onClick={() => {
+                    setStatusFilter(statusFilter === s ? 'all' : s)
+                    goToFirstPage()
+                  }}
                 >
                   <StatusDot status={s} size={8} />
                   {STATUS_META[s].label}
                   <span className="figures opacity-70">{scopedCounts[s]}</span>
                 </FilterChip>
               ))}
+
+              <label className="ml-auto flex items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1 text-sm text-ink-soft focus-within:border-ink-faint">
+                <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+                  <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.4" />
+                  <path d="M11 11L14.5 14.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                </svg>
+                <span className="sr-only">Search by product or community</span>
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    goToFirstPage()
+                  }}
+                  placeholder="Search product or community"
+                  className="w-48 bg-transparent text-ink placeholder:text-ink-faint focus:outline-none"
+                />
+              </label>
             </div>
 
-            {filteredSupplies.length === 0 ? (
+            {searchedSupplies.length === 0 ? (
               <p className="rounded-lg border border-line bg-panel p-5 text-ink-soft">
                 Nothing matches these filters.{' '}
                 <button
@@ -492,6 +604,8 @@ function DashboardView() {
                   onClick={() => {
                     setStatusFilter('all')
                     setSelectedId(null)
+                    setSearchQuery('')
+                    goToFirstPage()
                   }}
                 >
                   Clear filters
@@ -503,18 +617,33 @@ function DashboardView() {
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-soft">
               <span>
-                Showing {visibleSupplies.length} of {filteredSupplies.length}.
+                Showing {searchedSupplies.length === 0 ? 0 : pageStart + 1}-
+                {Math.min(pageStart + PAGE_SIZE, searchedSupplies.length)} of {searchedSupplies.length}.
                 {unrankedCount > 0 &&
                   ` ${unrankedCount} records could not be ranked because usage or delivery history is missing.`}
               </span>
-              {filteredSupplies.length > TABLE_PREVIEW_ROWS && (
-                <button
-                  type="button"
-                  onClick={() => setShowAll((v) => !v)}
-                  className="font-medium text-ink underline"
-                >
-                  {showAll ? `Show top ${TABLE_PREVIEW_ROWS}` : `Show all ${filteredSupplies.length}`}
-                </button>
+              {pageCount > 1 && (
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    disabled={currentPage === 0}
+                    className="font-medium text-ink underline disabled:text-ink-faint disabled:no-underline"
+                  >
+                    Previous
+                  </button>
+                  <span className="figures">
+                    Page {currentPage + 1} of {pageCount}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                    disabled={currentPage >= pageCount - 1}
+                    className="font-medium text-ink underline disabled:text-ink-faint disabled:no-underline"
+                  >
+                    Next
+                  </button>
+                </div>
               )}
             </div>
           </>

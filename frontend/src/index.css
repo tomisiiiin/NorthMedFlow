@@ -11,6 +11,10 @@
   --font-sans: "Barlow", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-condensed: "Barlow Semi Condensed", "Barlow", "Arial Narrow", sans-serif;
 
+  /* Fixed brand navy for the header bar - stays this colour in both modes,
+     unlike --color-ink below, which flips with the theme. */
+  --color-header: #14283a;
+
   --color-ink: #14283a;
   --color-ink-soft: #4a5d6c;
   --color-ink-faint: #7f909c;
@@ -43,6 +47,35 @@
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
   }
+}
+
+/*
+  Eye protection mode (local-only trial): a manual toggle, not tied to the
+  OS theme, since this is for someone staring at this one page for hours,
+  not a general dark-mode preference. Same status colours throughout, since
+  "red means critical" has to stay true in both modes - only the
+  ink/paper/panel/line tokens (and the status tints, which are backgrounds
+  behind coloured text and need to stay dark here instead of pastel) flip.
+*/
+:root[data-theme="dark"] {
+  --color-ink: #e7edf1;
+  --color-ink-soft: #aab9c2;
+  --color-ink-faint: #7f8f9a;
+  --color-paper: #0f1a24;
+  --color-panel: #16242f;
+  --color-line: #283844;
+  --color-water: #16222c;
+  --color-land: #1c2a34;
+  --color-land-focus: #27343e;
+
+  --color-critical-tint: color-mix(in srgb, var(--color-critical) 25%, var(--color-panel));
+  --color-warning-tint: color-mix(in srgb, var(--color-warning) 25%, var(--color-panel));
+  --color-stable-tint: color-mix(in srgb, var(--color-stable) 25%, var(--color-panel));
+  --color-unknown-tint: color-mix(in srgb, var(--color-unknown) 25%, var(--color-panel));
+}
+
+:root[data-theme="dark"] body {
+  background: var(--color-paper);
 }
 
 /* Numbers that line up in columns. */
@@ -113,7 +146,7 @@
   background: linear-gradient(
     100deg,
     var(--color-line) 30%,
-    #eef2f4 50%,
+    var(--color-panel) 50%,
     var(--color-line) 70%
   );
   background-size: 300px 100%;
