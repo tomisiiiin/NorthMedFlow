@@ -85,6 +85,16 @@ DELAY_MODEL = {
     "unknown": (0.20, 1, 3),
 }
 
+# Alternative delay models for the sensitivity analysis (scripts/sensitivity_analysis.py).
+DELAY_MODELS = {
+    "No delays": {level: (0.0, 0, 0) for level in DELAY_MODEL},
+    "Assumed (default)": DELAY_MODEL,
+    # Same chance and size whatever the weather: is the weather buffer's value the weather signal,
+    # or just the extra days it adds?
+    "Weather-independent": {level: (0.20, 1, 3) for level in DELAY_MODEL},
+    "Severe": {level: (min(0.9, p * 2), low + 2, high + 2) for level, (p, low, high) in DELAY_MODEL.items()},
+}
+
 DEFAULT_WEATHER_FILE = Path(__file__).resolve().parents[2] / "data" / "real_weather_observations_structured.csv"
 
 
@@ -116,7 +126,14 @@ def _usage_by_pair(seed, noise):
 
 
 def build_scenario(seed, noise=0.0, capacity_scale=1.0, weather=None,
-                   replay_days=REPLAY_DAYS, review_period_days=REVIEW_PERIOD_DAYS) -> Scenario:
+                   replay_days=REPLAY_DAYS, review_period_days=REVIEW_PERIOD_DAYS,
+                   delay_model=None, extra_transit_days=0) -> Scenario:
+    """
+    delay_model: one of DELAY_MODELS (default DELAY_MODEL).
+    extra_transit_days: every shipment takes this many days longer than planners
+    assume (a systematically under-estimated lead time) - sensitivity analysis.
+    """
+    delay_model = delay_model or DELAY_MODEL
     usage = _usage_by_pair(seed, noise)
     history_days = DAYS_PER_YEAR - replay_days
     stock_rng = random.Random(f"{seed}:stock")
@@ -142,8 +159,12 @@ def build_scenario(seed, noise=0.0, capacity_scale=1.0, weather=None,
         delays = []
         for n in range(shipments):
             today = days[n * review_period_days]
-            probability, low, high = DELAY_MODEL[today.risk_level if today else "unknown"]
-            delays.append(delay_rng.randint(low, high) if delay_rng.random() < probability else 0)
+            probability, low, high = delay_model[today.risk_level if today else "unknown"]
+            # Both numbers are always drawn, so every delay model consumes the same random stream and
+            # the sensitivity comparison stays paired shipment by shipment.
+            draw, size = delay_rng.random(), delay_rng.randint(low, high)
+            extra = size if draw < probability else 0
+            delays.append(extra + extra_transit_days)
 
         facilities.append(FacilityScenario(
             facility=community,

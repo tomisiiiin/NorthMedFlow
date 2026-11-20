@@ -32,7 +32,7 @@ from simulation.policies import (
     train_stockout_classifier,
 )
 from simulation.report import findings, paired_difference, svg_chart
-from simulation.scenarios import build_scenario, load_weather
+from simulation.scenarios import DELAY_MODELS, build_scenario, load_weather
 
 
 # ---------------------------------------------------------------------------
@@ -320,6 +320,26 @@ class TestFullSystemPolicy:
 
         assert with_buffer["IV bags"] == without["IV bags"] + 8  # 2 extra days x 4/day
 
+    def test_buffer_scale_doubles_the_weather_buffer(self):
+        """Moderate weather = 2 days; x2 -> 4 days -> 2 x 4/day = 8 more units than x1."""
+        ctx = context([IV], {"IV bags": 0}, {"IV bags": (4,) * 30}, capacity=1000, weather=WeatherAssessment("moderate"))
+
+        normal = FullSystemPolicy(use_risk_model=False).decide(ctx)["IV bags"]
+        doubled = FullSystemPolicy(use_risk_model=False, buffer_scale=2).decide(ctx)["IV bags"]
+
+        assert doubled == normal + 8
+
+    def test_service_level_scale_zero_removes_safety_stock(self):
+        """Alternating usage has sigma > 0, so z x 0 must ship less than the default z."""
+        ctx = context([IV], {"IV bags": 0}, {"IV bags": (2, 6) * 15}, capacity=1000)
+
+        default = FullSystemPolicy(use_risk_model=False, use_weather=False).decide(ctx)["IV bags"]
+        no_safety = FullSystemPolicy(use_risk_model=False, use_weather=False,
+                                     service_level_scale=0).decide(ctx)["IV bags"]
+
+        assert no_safety == math.ceil(30 / 7 * 9)  # forecast (last 7 days sum to 30) x (7 + 2), nothing extra
+        assert default > no_safety
+
     def test_all_policies_run_on_the_identical_scenario(self, small):
         results = run_policies(small, [NaivePolicy(), V1RulePolicy(), FullSystemPolicy()])
 
@@ -366,6 +386,18 @@ class TestScenarios:
 
         assert fac.capacity_kg == 950
         assert sum(1 for i in fac.items if i.criticality == "vital") == 6
+
+    def test_no_delay_model_means_shipments_arrive_on_time(self):
+        sc = build_scenario(7, delay_model=DELAY_MODELS["No delays"])
+
+        assert all(d == 0 for f in sc.facilities for d in f.transit_delays)
+
+    def test_systematic_lateness_adds_to_every_shipment_and_keeps_the_random_part_paired(self):
+        base = build_scenario(7)
+        late = build_scenario(7, extra_transit_days=2)
+
+        for fb, fl in zip(base.facilities, late.facilities):
+            assert [d + 2 for d in fb.transit_delays] == list(fl.transit_delays)
 
     def test_missing_weather_file_is_handled(self, tmp_path):
         assert load_weather(tmp_path / "missing.csv") is None

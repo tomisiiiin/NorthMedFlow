@@ -212,9 +212,12 @@ class FullSystemPolicy:
     use_weather=False     ablation: no weather delay buffer (B = 0)
     """
 
-    def __init__(self, use_risk_model=True, use_weather=True, name=None, risk_label="outcome"):
+    def __init__(self, use_risk_model=True, use_weather=True, name=None, risk_label="outcome",
+                 buffer_scale=1.0, service_level_scale=1.0):
         self.use_risk_model = use_risk_model
         self.use_weather = use_weather
+        self.buffer_scale = buffer_scale  # sensitivity: multiplies the 0/2/5/2-day weather buffer table
+        self.service_level_scale = service_level_scale  # sensitivity: multiplies the tier z values
         self.risk_label = risk_label  # "outcome" (production) or "rule" (the original label)
         self.name = name or "Full system"
         self.classifier = None
@@ -250,7 +253,7 @@ class FullSystemPolicy:
 
         if self.use_weather:
             level = context.weather.risk_level if context.weather is not None else "unknown"
-            delay_buffer = DELAY_BUFFER_DAYS[level]
+            delay_buffer = DELAY_BUFFER_DAYS[level] * self.buffer_scale
         else:
             level, delay_buffer = None, 0.0
 
@@ -280,6 +283,7 @@ class FullSystemPolicy:
         settings = SolverSettings(
             review_period_days=context.review_period_days,
             alpha=1.0 if self.use_risk_model else 0.0,
+            service_level_z={tier: z * self.service_level_scale for tier, z in SERVICE_LEVEL_Z.items()},
         )
         result = optimize_shipments([facility], supplies, settings)
         return {a.product: a.quantity for a in result.allocations if a.quantity > 0}

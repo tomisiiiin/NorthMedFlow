@@ -867,8 +867,26 @@ evaluation) per Milestone 5. The "pack"/"box" pluralization gap in the explanati
   Mutation-checked: an arrival off-by-one, leaking today's demand to the policy, and ignoring stock in transit each
   fail a test. Full backend suite: 288 passed.
 
-**Not done yet:** worth a team discussion whether the stockout-risk model stays in the optimizer given this result,
-and whether the final report should present the improvement as coming mainly from forecasting + buffers. The delay
+- **Follow-up the same day (after a critical review of the project):**
+  - Added a **classical base-stock baseline** (order-up-to with the same forecast, safety stock and tier z values,
+    filled vital-first). Most important result of the evaluation: it has **fewer vital stockout-days than the full
+    system whenever capacity is tight** (all 6 settings at 80% and 60%; e.g. 127 vs 264), while the full system keeps
+    the better fill rate everywhere and the better weighted score in most settings. Cause: the optimizer covers every
+    tier's *expected* demand before any safety stock, so vital safety stock is what gets squeezed out.
+  - **Stockout classifier now trained on real outcomes** (did realized usage over the delivery time use up the stock?)
+    instead of the rule computed from its own features - in production (`risk/dataset.py`) and in the simulation.
+    Chronological held-out test against what actually happened: better than the old model in every seed and noise
+    level, better than the plain V1 rule only under noisy demand; logistic regression is as well calibrated. It still
+    changes no shipment decision inside the optimizer.
+  - **Sensitivity analysis** (`scripts/sensitivity_analysis.py`): delay model, weather-buffer size and service levels
+    varied one at a time. The policy ranking holds under every delay model; the weather buffer helps even when delays
+    are unrelated to weather (so mostly as extra cover); base-stock responds strongly to safety stock, the full system
+    barely - confirming the cause above.
+  - Full backend suite: 301 passed.
+
+**Not done yet:** the clearest optimizer improvement is to protect vital safety stock before lower tiers' expected
+demand (e.g. use the full target, not just the protection target, in the vital stage) - needs a team decision since it
+changes the SCRUM-45 formulation. Kept the stockout-risk model in the optimizer (team decision, 2026-11-20). The delay
 model is a placeholder until real carrier delay data exists.
 
 ---
