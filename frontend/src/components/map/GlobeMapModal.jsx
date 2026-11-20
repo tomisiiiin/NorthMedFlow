@@ -18,28 +18,32 @@ const LAND_STROKE = 'rgba(100, 116, 139, 0.35)'
 // dark to read against. Plain neutral globe + our own labeled, colored
 // province shapes gives full control over both problems.
 
-const TINT_VARS = {
-  critical: '--color-critical-tint',
-  warning: '--color-warning-tint',
-  stable: '--color-stable-tint',
-  unknown: '--color-unknown-tint',
+// Fixed hex values, deliberately not read from the page's --color-* custom
+// properties: those flip between light and eye-protection mode, but this
+// globe is its own self-contained canvas with its own fixed background and
+// label color (set below), not a themed page element, so its colors must
+// stay put regardless of which mode the rest of the site is in. Values
+// match each status's light-mode definition in index.css.
+const STATUS_COLOR_HEX = {
+  critical: '#c2362b',
+  warning: '#c98208',
+  stable: '#2f7d63',
+  unknown: '#8a99a3',
 }
 
-function resolveCssColor(cssValue, fallback) {
-  const match = /var\((--[\w-]+)\)/.exec(cssValue ?? '')
-  if (!match) return cssValue ?? fallback
-  const resolved = getComputedStyle(document.documentElement)
-    .getPropertyValue(match[1])
-    .trim()
-  return resolved || fallback
+const STATUS_TINT_HEX = {
+  critical: '#f8e3e0',
+  warning: '#fbefd7',
+  stable: '#dff0e8',
+  unknown: '#e9eef0',
 }
 
 function resolveStatusColor(status) {
-  return resolveCssColor(STATUS_META[status]?.color, '#8a99a3')
+  return STATUS_COLOR_HEX[status] ?? STATUS_COLOR_HEX.unknown
 }
 
 function resolveStatusTint(status) {
-  return resolveCssColor(`var(${TINT_VARS[status] ?? TINT_VARS.unknown})`, '#e9eef0')
+  return STATUS_TINT_HEX[status] ?? STATUS_TINT_HEX.unknown
 }
 
 // The GeoJSON boundary file's names don't always match what's stored in

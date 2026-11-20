@@ -72,6 +72,36 @@ describe('InventoryView', () => {
     expect(within(table).queryByText('Medical Tape')).not.toBeInTheDocument()
   })
 
+  it('paginates inventory 50 rows at a time, like Gmail pages mail', async () => {
+    const user = userEvent.setup()
+    fetchInventory.mockResolvedValue(
+      Array.from({ length: 75 }, (_, i) => ({
+        id: `inv-${i + 1}`,
+        facility_id: 'f',
+        product_id: `p-${i + 1}`,
+        quantity_on_hand: 10,
+        reorder_point: 5,
+      })),
+    )
+    fetchCommunities.mockResolvedValue([{ id: 'f', name: 'Churchill Health Centre' }])
+    fetchSupplies.mockResolvedValue(
+      Array.from({ length: 75 }, (_, i) => ({ id: `p-${i + 1}`, name: `Item ${i + 1}` })),
+    )
+
+    render(<InventoryView />)
+
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('Item 1')).toBeInTheDocument()
+    expect(within(table).queryByText('Item 51')).not.toBeInTheDocument()
+    expect(screen.getByText(/Showing 1-50 of 75 inventory records/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(within(table).getByText('Item 51')).toBeInTheDocument()
+    expect(within(table).queryByText('Item 1')).not.toBeInTheDocument()
+    expect(screen.getByText(/Showing 51-75 of 75 inventory records/)).toBeInTheDocument()
+  })
+
   it('shows an error message when any request fails', async () => {
     fetchInventory.mockRejectedValue(new Error('network down'))
     fetchCommunities.mockResolvedValue([])

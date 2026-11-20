@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { fetchCommunities, fetchInventory, fetchSupplies } from '../api/client'
 import PageHeader from '../components/PageHeader'
 
+const PAGE_SIZE = 50
+
 /** Stock as a bar, with the reorder point marked. */
 function StockLevel({ quantity, reorderPoint }) {
   const max = Math.max(quantity, reorderPoint * 2, 1)
@@ -36,6 +38,7 @@ function InventoryView() {
   const [query, setQuery] = useState('')
   const [facility, setFacility] = useState('all')
   const [lowOnly, setLowOnly] = useState(false)
+  const [page, setPage] = useState(0)
 
   useEffect(() => {
     // /inventory/ only returns facility_id/product_id UUIDs (see
@@ -60,6 +63,13 @@ function InventoryView() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [])
+
+  // Any change to what's being searched/filtered can shrink the result set
+  // out from under the current page, so land back on page 1 rather than
+  // risk showing an empty page that still has matches on an earlier one.
+  useEffect(() => {
+    setPage(0)
+  }, [query, facility, lowOnly])
 
   const facilities = useMemo(
     () => [...new Set(rows.map((r) => r.facilityName))].sort(),
@@ -105,6 +115,10 @@ function InventoryView() {
         r.facilityName.toLowerCase().includes(needle) ||
         (r.category ?? '').toLowerCase().includes(needle),
     )
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const pageStart = currentPage * PAGE_SIZE
+  const visiblePage = visible.slice(pageStart, pageStart + PAGE_SIZE)
 
   return (
     <div className="space-y-6">
@@ -162,7 +176,7 @@ function InventoryView() {
             </tr>
           </thead>
           <tbody>
-            {visible.map((row) => (
+            {visiblePage.map((row) => (
               <tr key={row.id} className="border-t border-line/70 hover:bg-paper/60">
                 <td className="px-4 py-2.5">{row.facilityName}</td>
                 <td className="px-4 py-2.5">
@@ -186,9 +200,36 @@ function InventoryView() {
           </p>
         )}
       </div>
-      <p className="text-sm text-ink-soft">
-        Showing {visible.length} of {rows.length} inventory records.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-soft">
+        <span>
+          Showing {visible.length === 0 ? 0 : pageStart + 1}-
+          {Math.min(pageStart + PAGE_SIZE, visible.length)} of {visible.length} inventory records
+          {rows.length !== visible.length && ` (${rows.length} total)`}.
+        </span>
+        {pageCount > 1 && (
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              disabled={currentPage === 0}
+              className="font-medium text-ink underline disabled:text-ink-faint disabled:no-underline"
+            >
+              Previous
+            </button>
+            <span className="figures">
+              Page {currentPage + 1} of {pageCount}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+              disabled={currentPage >= pageCount - 1}
+              className="font-medium text-ink underline disabled:text-ink-faint disabled:no-underline"
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
