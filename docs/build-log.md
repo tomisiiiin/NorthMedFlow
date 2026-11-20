@@ -932,5 +932,31 @@ now that safety stock is learned.
 
 ---
 
+## 2026-11-20 - Dashboard polish: eye protection mode, real pagination, search, motion
+
+**Who:** Tomisin
+
+**Done:**
+- Brought the motion system already used on the Shipment Plan page over to the Dashboard: status counts tick
+  up to their real value, sections rise in on load, a proper skeleton while the first fetch is in flight instead
+  of plain loading text, and the ship first card pulses when something is critical.
+- Added a manual eye protection (dark) mode, toggled from the header and remembered per browser, for one person
+  staring at this page for hours, not an OS-level preference. Caught and fixed a real contrast bug while building
+  it: the header bar and the active filter pill both assumed ink always meant dark navy, which broke once ink
+  itself became the thing that flips between modes. Gave the header its own fixed brand colour and had the
+  active pill flip its text colour along with its background instead.
+- Fixed a real bug in the community map: the hover tooltip centers itself on whichever pin is hovered, and
+  Whitehorse sits close enough to the map's left edge that half the tooltip was pushed outside the map and
+  clipped by its own background.
+- Replaced the Prioritized Supplies table's show top 15, show all toggle with real pagination, 50 rows a page
+  with next and previous, plus a search box that filters by product or community name across all 99 rows, not
+  just whatever page is visible. Two new component tests cover both.
+- Full frontend suite: 72 passed, verified against the live app with real data as well, not just the mocked tests.
+
+**Not done yet:** Aditi's dynamic/interchanging data idea (synthetic supplies and rankings shifting over simulated
+weeks) is a separate, bigger feature, not started. The what-if disruption simulator (Milestone 5) is next.
+
+---
+
 <!-- Add new entries above this line, newest first is fine too, pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
