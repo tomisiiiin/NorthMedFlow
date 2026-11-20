@@ -841,6 +841,37 @@ evaluation) per Milestone 5. The "pack"/"box" pluralization gap in the explanati
 ---
 
 
+## 2026-11-20 - SCRUM-53: evaluate the ML-driven system against naive and V1 baselines
+
+**Who:** Aditi
+
+**Done:**
+- Built a reusable simulation harness (`backend/simulation/`): replays the last 90 days of synthetic usage with a
+  shipment every 7 days under each facility's capacity; actual usage (not the forecast) is the demand, unmet demand
+  is lost. Policies only see past usage, stock, stock in transit and today's weather. Future demand and actual delays
+  are never passed to them, and the classifier trains on the 275 history days only. All policies run on the identical
+  scenario. Any object with `name` + `decide(context)` can be plugged in, so SCRUM-52 can reuse it.
+- Policies: Naive (lowest stock cover first), V1 rule-based (`app/scoring.py`), Full system (production forecast,
+  demand-variability, XGBoost classifier, weather buffer and `optimize_shipments`, all unchanged), plus two ablations
+  (no stockout-risk model, no weather buffer).
+- `scripts/evaluate_policies.py` runs 5 seeds x 3 extra-noise levels (0/15/30%) x 3 capacity levels (100/80/60%) =
+  225 runs in ~6 min on 12 workers, and writes `docs/policy-evaluation.md` results, the SVG chart and raw JSON.
+  Improvements are only claimed when every seed agrees (paired by seed); the findings list is generated from them.
+- **Results:** the full system had fewer vital stockout-days than both baselines in all 9 settings and every seed
+  (e.g. 99 ± 19 vs 254 ± 15 at full capacity). Most of the gain over V1 comes from forecasting recent demand and
+  holding safety/delay buffers, not from priority order. **The stockout-risk classifier showed no measurable
+  benefit** (alpha = 0 ablation). The weather buffer cut 13-42 vital stockout-days, but only under an *assumed*
+  weather-to-delay model (no data to fit one).
+- 37 tests in `app/tests/test_simulation.py` (hand-checkable replays, no-future-leakage, decision validation,
+  metrics, baseline orderings, full-system smoke + weather ablation, scenario determinism, report claim rules).
+  Mutation-checked: an arrival off-by-one, leaking today's demand to the policy, and ignoring stock in transit each
+  fail a test. Full backend suite: 288 passed.
+
+**Not done yet:** worth a team discussion whether the stockout-risk model stays in the optimizer given this result,
+and whether the final report should present the improvement as coming mainly from forecasting + buffers. The delay
+model is a placeholder until real carrier delay data exists.
+
+---
 
 <!-- Add new entries above this line, newest first is fine too, pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->

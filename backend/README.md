@@ -110,6 +110,18 @@ python -m scripts.run_sample_explanations      # explanations for the hand-check
 python -m pytest app/tests/test_explanations.py -v
 ```
 
+## Policy Evaluation (SCRUM-53)
+
+`simulation/` is a reusable harness that replays 90 held-out days of synthetic usage and compares shipment policies on
+identical scenarios: Naive, V1 rule-based, and the full ML-driven system (plus ablations). Method, metrics, results
+and limitations: [`docs/policy-evaluation.md`](../docs/policy-evaluation.md).
+
+```bash
+python -m scripts.evaluate_policies                # full grid (~6 min on 12 cores), rewrites the results doc + chart
+python -m scripts.evaluate_policies --from-json    # rebuild the doc + chart from saved results
+python -m pytest app/tests/test_simulation.py -v
+```
+
 ## Run the Development Server
 
 ```bash
