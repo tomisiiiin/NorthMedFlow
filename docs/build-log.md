@@ -857,8 +857,13 @@ evaluation) per Milestone 5. The "pack"/"box" pluralization gap in the explanati
 - Wrote `docs/integration-testing.md`: what each half covers, results (281 passed + 1 expected failure), defects
   fixed (D1, D2) and outstanding (D3-D9), including the two Shipment View issues from the PR #34 review.
 
-**Not done yet:** D3 needs a team decision - usage can't be recorded as 0, so the "last 7 days" forecast is really
-the last 7 *recorded* days and an item that stops being used keeps its old forecast (pinned by a strict xfail test).
+- **D3 fixed** (follow-up the same day): decided a missing usage day means "used none" (the schema can't store 0), so
+  `load_usage_series` now returns one value per calendar day with gaps filled with 0, up to the latest usage date in
+  the table. The forecast and risk features now cover real calendar days; an item that stopped being used stops
+  being shipped. The strict xfail became two regression tests. Full suite: 283 passed.
+
+**Not done yet:** D4-D9 (mostly low) in `docs/integration-testing.md`. V1's `/priorities/` average still divides by
+recorded days, not calendar days - same root cause as D3, left as-is because it is the V1 baseline.
 
 ---
 

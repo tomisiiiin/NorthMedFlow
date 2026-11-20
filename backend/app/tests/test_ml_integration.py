@@ -176,13 +176,11 @@ class TestForecastFlowsIntoTheOptimizer:
         demand = reason(explanation_for(plan, facility, product), "demand")[0]["facts"]["daily_demand"]
         assert demand == pytest.approx(8)
 
-    @pytest.mark.xfail(strict=True, reason=(
-        "Outstanding defect D3 (docs/integration-testing.md): usage_records can't hold 0, so a day with no "
-        "use has no row, and the forecast averages the last 7 *records*, not the last 7 calendar days. An "
-        "item that stopped being used keeps its old forecast. Needs a team decision on whether a missing "
-        "day means 'used none' or 'not recorded' before changing it."
-    ))
     def test_forecast_drops_when_an_item_stops_being_used(self, client, db_session):
+        """
+        Defect D3, fixed: a day with no usage record counts as 0 used, so the "last 7 days"
+        forecast covers 7 calendar days. Was the last 7 *records* (8.71 here).
+        """
         facility, product = add_facility(db_session), add_product(db_session)
         add_pair(db_session, facility, product, [10] * 20)  # used daily for 20 days, then nothing recorded
         db_session.add(UsageRecord(facility_id=facility.id, product_id=product.id,
@@ -191,7 +189,22 @@ class TestForecastFlowsIntoTheOptimizer:
 
         forecast = client.post("/ml/forecast", json=ids(facility, product)).json()["predicted_daily_usage"]
 
-        assert forecast < 2  # 1 unit over the last 7 calendar days; currently 8.71 (six 10s and the 1)
+        assert forecast == pytest.approx(1 / 7)  # one unit over the last 7 calendar days
+
+    def test_an_item_that_stopped_being_used_is_not_shipped(self, client, db_session):
+        """Used daily, then nothing for the last 10 days of the data: forecast 0, so no shipment."""
+        facility = add_facility(db_session)
+        stopped, active = add_product(db_session, "Stopped"), add_product(db_session, "Active")
+        add_pair(db_session, facility, stopped, [10] * 20)  # Jan 1-20
+        add_pair(db_session, facility, active, [10] * 30)  # Jan 1-30: sets the data's last date
+        db_session.commit()
+
+        plan = optimize(client)
+
+        assert client.post("/ml/forecast", json=ids(facility, stopped)).json()["predicted_daily_usage"] == 0
+        excluded = next(e for e in plan["explanations"] if e["product_id"] == str(stopped.id))
+        assert excluded["status"] == "excluded"
+        assert "no use is forecast" in excluded["recommendation"]
 
     def test_item_with_no_usage_history_is_left_out_with_a_note(self, client, db_session):
         facility, product = add_facility(db_session), add_product(db_session)

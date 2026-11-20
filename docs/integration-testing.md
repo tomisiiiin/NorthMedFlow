@@ -45,15 +45,15 @@ compares the two for the same item.
 
 ## Results
 
-Run on 2026-11-20, branch `SCRUM-51-Full-System-Integration-Testing` (with `main` merged in):
+Run on 2026-11-20 (re-run after the D3 fix), branch `SCRUM-51-Full-System-Integration-Testing` (with `main` merged in):
 
 | Suite | Result |
 |---|---|
-| `test_ml_integration.py` | 30 passed, 1 expected failure (documents defect D3) |
+| `test_ml_integration.py` | 31 passed |
 | `test_full_pipeline_integration.py` | 6 passed |
-| Full backend suite | 281 passed, 1 expected failure |
+| Full backend suite | 283 passed |
 
-The two fixes were confirmed to be what makes their tests pass: with the fixes reverted, both D1/D2 tests fail.
+The fixes were confirmed to be what makes their tests pass: with the D1/D2 fix reverted both of its tests fail, and the D3 test was a strict expected-failure before its fix.
 
 ## Defects
 
@@ -63,12 +63,12 @@ The two fixes were confirmed to be what makes their tests pass: with the fixes r
 |---|---|---|---|
 | D1 | High | A weather observation outside the weather model's valid range (e.g. -70 C; the database does not enforce a range) raised an unhandled `ValueError`: `/ml/transport-risk` and **all of `/optimize`** returned 500, so one bad weather row stopped every facility's plan. | `risk/predictor.py` returns a 404 ("could not be assessed"), which the dashboard already shows as unavailable. `optimization/inputs.py` treats the reading as unknown weather (2-day caution buffer) and adds a note. |
 | D2 | High | A facility in a community the weather model doesn't know (anything other than the original five, e.g. added through `POST /communities/`) that has weather data caused the same 500s. | Same fix as D1. |
+| D3 | Medium | `usage_records.quantity_used` must be positive, so a day with no use has no row, and `load_usage_series` returned one value per record. The "last 7 days" forecast and the risk model's usage features averaged the last 7 *recorded* days, so an item that stopped being used kept its old forecast. | Decision: a missing day means "used none" (the schema can't record 0 any other way). `risk/dataset.py` now returns one value per calendar day from each item's first record to the latest usage date in the table, filling gaps with 0. Regression tests: the forecast falls to 1/7 after a long gap, and an item that stopped being used gets no shipment. The synthetic dataset records every day, so its results are unchanged. |
 
 ### Outstanding
 
 | ID | Severity | Defect | Suggested action |
 |---|---|---|---|
-| D3 | Medium | `usage_records.quantity_used` must be positive, so a day with no use has no row, and `load_usage_series` returns records, not calendar days. The "last 7 days" forecast (and the risk model's usage features) therefore average the last 7 *recorded* days. An item that stops being used keeps its old forecast. Pinned by an `xfail(strict=True)` test that will start passing once fixed. | Team decision: does a missing day mean "used none" or "not recorded"? If "used none", fill gaps with 0 by date in `load_usage_series` and re-check the forecast and classifier tests. |
 | D4 | Low | When an item has no stockout-risk prediction, `/optimize` `notes` contains two messages for it: a readable one from `inputs.py` and one from the solver that names the item and facility by raw UUID ("`<uuid> at <uuid>: no stockout probability, used 0.`"). | Drop the solver's duplicate note in the router, or have the solver note use display names. |
 | D5 | Low (by design) | With 7-13 days of history the plan uses a forecast, but the Dashboard's forecast card shows "not available" (`/ml/forecast` needs 7 days; the optimizer falls back to the all-time average below 7). Similarly, `/ml/risk` 404s under 14 days while the plan uses 0. The plan's notes and caveats say so, so nothing is hidden. | Optional: show the fallback value on the dashboard card instead of "not available". |
 | D6 | Low (by design) | The stockout-risk classifier is trained once per server process and cached (`risk/predictor.py`), so new usage data only changes risk predictions after a restart. `/ml/risk` and `/optimize` share the cache, so they always agree with each other. | Document for the demo; add a retrain trigger if data is updated live. |
