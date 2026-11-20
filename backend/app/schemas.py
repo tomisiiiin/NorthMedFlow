@@ -171,6 +171,20 @@ class StockoutRiskResponse(BaseModel):
     model: str
 
 
+class TransportRiskRequest(BaseModel):
+    facility_id: UUID
+
+
+class TransportationRiskResponse(BaseModel):
+    facility_id: UUID
+    community: str
+    observed_at: str
+    risk_level: Literal["low", "moderate", "high", "unknown"]
+    risk_score: int
+    triggered_factors: list[str]
+    missing_fields: list[str]
+    data_coverage: float
+    explanation: str
 class OptimizeRequest(BaseModel):
     review_period_days: float | None = Field(default=None, ge=0)
     alpha: float | None = Field(default=None, ge=0)

@@ -8,6 +8,7 @@ import {
 import CanadaMap from '../components/map/CanadaMap'
 import GlobeMapModal from '../components/map/GlobeMapModal'
 import CoverageGauge from '../components/CoverageGauge'
+import { MlPredictionPanel, TransportRiskBadge } from '../components/MlPredictions'
 import PageHeader from '../components/PageHeader'
 import { StatusBar, StatusDot, StatusPill } from '../components/StatusBadge'
 import {
@@ -107,35 +108,40 @@ function ShipFirstCallout({ item }) {
   return (
     <section
       aria-label="Ship first"
-      className="flex flex-wrap items-center gap-x-10 gap-y-3 rounded-lg border-l-4 bg-panel px-5 py-4 shadow-sm"
+      className="rounded-lg border-l-4 bg-panel shadow-sm"
       style={{ borderColor: STATUS_META[status].color }}
     >
-      <div className="min-w-0">
-        <p className="text-sm font-medium" style={{ color: STATUS_META[status].color }}>
-          Ship first
-        </p>
-        <p className="text-xl font-semibold leading-tight">
-          {item.product_name} to {item.community}
-        </p>
-      </div>
-      <dl className="figures flex flex-wrap gap-x-8 gap-y-2 text-sm">
-        <div>
-          <dt className="font-sans text-ink-soft">Stock left</dt>
-          <dd className="text-lg font-semibold">{formatDays(item.days_remaining)} days</dd>
+      <div className="flex flex-wrap items-center gap-x-10 gap-y-3 px-5 py-4">
+        <div className="min-w-0">
+          <p className="text-sm font-medium" style={{ color: STATUS_META[status].color }}>
+            Ship first
+          </p>
+          <p className="text-xl font-semibold leading-tight">
+            {item.product_name} to {item.community}
+          </p>
         </div>
-        <div>
-          <dt className="font-sans text-ink-soft">Delivery takes</dt>
-          <dd className="text-lg font-semibold">{formatDays(item.delivery_time_days)} days</dd>
-        </div>
-        {buffer != null && (
+        <dl className="figures flex flex-wrap gap-x-8 gap-y-2 text-sm">
           <div>
-            <dt className="font-sans text-ink-soft">Margin</dt>
-            <dd className="text-lg font-semibold" style={{ color: STATUS_META[status].color }}>
-              {describeBuffer(buffer)}
-            </dd>
+            <dt className="font-sans text-ink-soft">Stock left</dt>
+            <dd className="text-lg font-semibold">{formatDays(item.days_remaining)} days</dd>
           </div>
-        )}
-      </dl>
+          <div>
+            <dt className="font-sans text-ink-soft">Delivery takes</dt>
+            <dd className="text-lg font-semibold">{formatDays(item.delivery_time_days)} days</dd>
+          </div>
+          {buffer != null && (
+            <div>
+              <dt className="font-sans text-ink-soft">Margin</dt>
+              <dd className="text-lg font-semibold" style={{ color: STATUS_META[status].color }}>
+                {describeBuffer(buffer)}
+              </dd>
+            </div>
+          )}
+        </dl>
+      </div>
+      {/* Live model predictions for this one item - cheap (2 calls) since
+          there's only ever one "ship first" item, unlike the full table. */}
+      <MlPredictionPanel facilityId={item.facility_id} productId={item.product_id} />
     </section>
   )
 }
@@ -186,6 +192,9 @@ function CommunityRoster({ summaries, selectedId, onSelect }) {
                 ) : (
                   <span className="mt-1.5 block text-xs text-ink-soft">No scored supplies yet</span>
                 )}
+                <span className="mt-1 block">
+                  <TransportRiskBadge facilityId={c.id} />
+                </span>
               </button>
             </li>
           )

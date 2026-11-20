@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchCommunities, fetchPriorities } from '../api/client'
+import { MlPredictionPanel } from '../components/MlPredictions'
 import PageHeader from '../components/PageHeader'
 import { StatusDot, StatusPill } from '../components/StatusBadge'
 import {
@@ -226,6 +227,7 @@ function RiskView() {
   const [priorities, setPriorities] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [expandedKey, setExpandedKey] = useState(null)
 
   useEffect(() => {
     Promise.all([fetchCommunities(), fetchPriorities()])
@@ -337,25 +339,36 @@ function RiskView() {
             </p>
           ) : (
             <ul className="divide-y divide-line">
-              {vitalAtRisk.map((item) => (
-                <li
-                  key={`${item.facility_id}-${item.product_id}`}
-                  className="flex items-center justify-between gap-3 px-5 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{item.product_name}</p>
-                    <p className="text-xs text-ink-soft">
-                      {item.community}, {CRITICALITY_LABELS[item.criticality].toLowerCase()}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <StatusPill status={getItemStatus(item)} />
-                    <p className="figures mt-1 text-xs text-ink-soft">
-                      {formatSignedDays(getBufferDays(item))} days margin
-                    </p>
-                  </div>
-                </li>
-              ))}
+              {vitalAtRisk.map((item) => {
+                const key = `${item.facility_id}-${item.product_id}`
+                const isExpanded = expandedKey === key
+                return (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedKey(isExpanded ? null : key)}
+                      aria-expanded={isExpanded}
+                      className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left hover:bg-paper"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{item.product_name}</p>
+                        <p className="text-xs text-ink-soft">
+                          {item.community}, {CRITICALITY_LABELS[item.criticality].toLowerCase()}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <StatusPill status={getItemStatus(item)} />
+                        <p className="figures mt-1 text-xs text-ink-soft">
+                          {formatSignedDays(getBufferDays(item))} days margin
+                        </p>
+                      </div>
+                    </button>
+                    {isExpanded && (
+                      <MlPredictionPanel facilityId={item.facility_id} productId={item.product_id} />
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           )}
         </section>

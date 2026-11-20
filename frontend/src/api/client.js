@@ -44,6 +44,8 @@ async function getJson(path) {
   return response.json()
 }
 
+// POST helper for the /optimize and /ml/* endpoints - takes a JSON body
+// and otherwise behaves exactly like getJson above (same token handling).
 async function postJson(path, body) {
   const token = getToken()
 
@@ -102,4 +104,16 @@ export function fetchPriorities() {
 
 export function fetchShipmentPlan(overrides = {}) {
   return postJson('/optimize/', overrides)
+}
+
+export function fetchForecast(facilityId, productId) {
+  return postJson('/ml/forecast', { facility_id: facilityId, product_id: productId })
+}
+
+export function fetchStockoutRisk(facilityId, productId) {
+  return postJson('/ml/risk', { facility_id: facilityId, product_id: productId })
+}
+
+export function fetchTransportRisk(facilityId) {
+  return postJson('/ml/transport-risk', { facility_id: facilityId })
 }

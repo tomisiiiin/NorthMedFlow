@@ -660,6 +660,31 @@ Test coverage includes:
 
 ---
 
+## 2026-11-12 - SCRUM-40/41 pushed, SCRUM-42: integrated all 3 ML outputs into the Dashboard
+
+**Who:** Tomisin
+
+**Context:** The Week 8 branches for the ML endpoints and Risk View wiring had been built locally but never pushed (waiting on Aditi's Week 8 part, the transportation-risk model, to land first, per our usual sequencing). Once she pushed SCRUM-39 (confirmed: real ECCC weather data is live in the database, not synthetic, she replaced all 43,800 synthetic weather rows with 5,480 real observations and verified the counts), reviewed the ML endpoint code for cleanliness before pushing (specific exceptions throughout, no bare `except`, consistent error-handling pattern with the rest of `client.js`), then pushed both:
+
+- **SCRUM-40**, `POST /ml/forecast` and `POST /ml/risk` endpoints + their API tests.
+- **SCRUM-41**, wired those two into the Risk View, built on top of SCRUM-40 (PR'd against that branch, not main, since it depends on those endpoints to mean anything, it'll retarget to main automatically once SCRUM-40 merges).
+
+**SCRUM-42 (Week 9, task 1): integrate all three ML outputs into the Dashboard.**
+
+Aditi's transportation-risk model (`risk/transportation_features.py`) had no API endpoint at all yet, it's a different shape of problem than the other two (a rule-based assessment of the *latest real weather observation for a community*, not a trained model keyed to a facility/product pair), so it needed:
+- `TransportRiskRequest`/`TransportationRiskResponse` schemas and a new `POST /ml/transport-risk` endpoint (`facility_id` only, looks up the facility's `community`, then the most recent `WeatherObservation` row for it).
+- `predict_transportation_risk()` in `risk/predictor.py`, same `PredictionNotAvailable` → 404 pattern as the other two predictors.
+- 3 new tests in `test_ml.py` (a real risk-level result, 404 for no weather data, 404 for an unknown facility). Backend suite: 154 passed.
+
+Frontend, rather than duplicate `MlPredictionPanel` (forecast + stockout risk for one facility/product pair) between RiskView and the Dashboard, pulled it out into a shared `components/MlPredictions.jsx`, and added a new `TransportRiskBadge` alongside it:
+- The Dashboard's "ship first" callout now shows a live forecast + stockout-risk prediction for that one item (cheap, it's always exactly one item, same reasoning as why RiskView only fetches on row-expand rather than for the whole list).
+- Each community in the roster now shows a compact transport-risk badge (fetched once per community on mount, only 5 communities, so no need to gate it behind a click like the per-product predictions).
+- 2 new Dashboard tests. Frontend suite: 59 passed. Production build verified (`npm run build`).
+
+**Design decision worth recording:** the ticket says "integrate all three ML outputs into the dashboard," but doesn't specify exactly where/how. Showing a live forecast+risk prediction for every row in the full priority table (up to ~100 facility/product pairs) would mean up to 200 API calls on page load, which is the same performance problem RiskView already solved by fetching on-demand per row, so instead of replicating that same tradeoff here, this only adds the ML forecast/risk panel to the single "ship first" item (already a one-item spotlight) and treats transportation risk as its own community-level indicator, since it genuinely doesn't have a per-item granularity.
+
+---
+
 ## 2026-11-12 - SCRUM-45: shipment optimization formulation
 
 **Who:** Aditi
