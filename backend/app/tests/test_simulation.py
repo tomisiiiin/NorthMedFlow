@@ -6,6 +6,7 @@ paper. Nothing here needs the gitignored data/ CSVs, so it runs in CI.
 """
 
 import math
+import statistics
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -22,6 +23,7 @@ from simulation.harness import (
     simulate,
 )
 from simulation.policies import (
+    BaseStockPolicy,
     FullSystemPolicy,
     NaivePolicy,
     V1RulePolicy,
@@ -244,6 +246,33 @@ class TestBaselinePolicies:
         ctx = context(items, {"IV bags": 6, "Tape": 2}, {"IV bags": (2,) * 10, "Tape": (2,) * 10}, capacity=16)
 
         assert V1RulePolicy().decide(ctx) == {"IV bags": 12, "Tape": 4}
+
+    def test_base_stock_orders_up_to_forecast_cover_plus_safety_stock(self):
+        """Forecast 4/day x (7 + 2) = 36, sigma 0 -> no safety stock; 6 on hand -> 30."""
+        ctx = context([IV], {"IV bags": 6}, {"IV bags": (4,) * 30}, capacity=100)
+
+        assert BaseStockPolicy().decide(ctx) == {"IV bags": 30}
+
+    def test_base_stock_adds_tier_safety_stock_from_demand_variability(self):
+        """Alternating 2/6 usage: S = mean(last 7) x 9 + 1.65 x std(last 28) x sqrt(9)."""
+        history = (2, 6) * 15
+        ctx = context([IV], {"IV bags": 0}, {"IV bags": history}, capacity=1000)
+        forecast = sum(history[-7:]) / 7  # 30 / 7
+        sigma = statistics.pstdev(history[-28:])  # 2.0
+
+        shipped = BaseStockPolicy().decide(ctx)["IV bags"]
+        plain = BaseStockPolicy(service_level_scale=0).decide(ctx)["IV bags"]
+
+        assert plain == math.ceil(forecast * 9)
+        assert shipped == math.ceil(forecast * 9 + 1.65 * sigma * 3)
+        assert shipped - plain >= 9
+
+    def test_base_stock_fills_vital_before_lower_tiers_even_with_more_cover(self):
+        """Tape has less cover, but base-stock ships by criticality first."""
+        items = [IV, TAPE]
+        ctx = context(items, {"IV bags": 6, "Tape": 2}, {"IV bags": (2,) * 30, "Tape": (2,) * 30}, capacity=14)
+
+        assert BaseStockPolicy().decide(ctx) == {"IV bags": 12, "Tape": 2}
 
     def test_baselines_ship_nothing_when_stock_covers_the_cycle(self):
         ctx = context([IV], {"IV bags": 100}, {"IV bags": (2,) * 10}, 100)

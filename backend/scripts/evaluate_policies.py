@@ -56,6 +56,10 @@ DEFAULT_CAPACITY = [1.0, 0.8, 0.6]
 COMPARISONS = [
     ("Full system vs Naive", "Full system", "Naive"),
     ("Full system vs V1", "Full system", "V1 rule-based"),
+    ("Full system vs classical base-stock", "Full system", "Classical base-stock"),
+    # Same forecast, safety stock and no weather buffer on both sides: isolates the optimizer + risk weighting.
+    ("Optimizer vs greedy base-stock (no weather buffer in either)", "Full system, no weather buffer",
+     "Classical base-stock"),
     ("Stockout-risk model (ablation)", "Full system", "Full system, no stockout-risk model"),
     ("Weather buffer (ablation)", "Full system", "Full system, no weather buffer"),
 ]

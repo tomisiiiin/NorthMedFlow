@@ -24,7 +24,14 @@ import pandas as pd
 
 from app.scoring import PriorityInput, score_supply
 from optimization.inputs import DELAY_BUFFER_DAYS, _demand_std, _forecast_demand
-from optimization.solver import FacilityInput, SolverSettings, SupplyInput, optimize_shipments
+from optimization.solver import (
+    SERVICE_LEVEL_Z,
+    TIERS,
+    FacilityInput,
+    SolverSettings,
+    SupplyInput,
+    optimize_shipments,
+)
 from risk.dataset import SYNTHETIC_STOCK_MULTIPLIERS, WINDOW_STRIDE_DAYS
 from risk.features import (
     CRITICALITY_RANK,
@@ -111,6 +118,50 @@ class V1RulePolicy:
         order = [item.product for item in sorted(context.items, key=lambda i: (-score(i), i.product))]
         weights = {item.product: item.unit_weight_kg for item in context.items}
         return greedy_fill(order, order_up_to_needs(context), weights, context.capacity_kg)
+
+
+class BaseStockPolicy:
+    """
+    Classical periodic-review base-stock (order-up-to) policy - the textbook inventory baseline.
+
+    Order-up-to level per item:  S = forecast x (R + L) + z_tier x sigma x sqrt(R + L)
+    using the SAME forecast (7-day moving average), demand variability (std of the last 28 days)
+    and service levels z (vital 1.65 / essential 1.28 / non-essential 0.84) as the full system.
+    When the shipment can't hold everything, items go in criticality order (vital first), then
+    lowest days of cover first, greedily.
+
+    What it lacks compared with the full system: the optimizer (it fills greedily), the stockout-risk
+    weighting and the weather delay buffer. So "Full system, no weather buffer" vs this policy isolates
+    what the optimizer + risk weighting add on top of a well-tuned classical policy.
+    """
+
+    name = "Classical base-stock"
+
+    def __init__(self, service_level_scale=1.0):
+        self.service_level_scale = service_level_scale
+
+    def decide(self, context):
+        cover = context.review_period_days + context.lead_time_days
+        needs, days_of_cover = {}, {}
+        for item in context.items:
+            history = list(context.usage_history[item.product])
+            position = inventory_position(context, item.product)
+            if not history:
+                needs[item.product], days_of_cover[item.product] = 0, math.inf
+                continue
+            forecast = _forecast_demand(history)
+            sigma = _demand_std(history, [], item.product)
+            z = SERVICE_LEVEL_Z[item.criticality] * self.service_level_scale
+            order_up_to = forecast * cover + z * sigma * math.sqrt(cover)
+            needs[item.product] = max(0, math.ceil(order_up_to - position))
+            days_of_cover[item.product] = position / forecast if forecast > 0 else math.inf
+
+        order = [item.product for item in sorted(
+            context.items,
+            key=lambda i: (TIERS.index(i.criticality), days_of_cover[i.product], i.product),
+        )]
+        weights = {item.product: item.unit_weight_kg for item in context.items}
+        return greedy_fill(order, needs, weights, context.capacity_kg)
 
 
 # ---------------------------------------------------------------------------
@@ -230,10 +281,11 @@ class FullSystemPolicy:
 
 
 def default_policies():
-    """The three policies SCRUM-53 compares, plus the two full-system ablations."""
+    """The three policies SCRUM-53 compares, the classical baseline, and the two full-system ablations."""
     return [
         NaivePolicy(),
         V1RulePolicy(),
+        BaseStockPolicy(),
         FullSystemPolicy(),
         FullSystemPolicy(use_risk_model=False, name="Full system, no stockout-risk model"),
         FullSystemPolicy(use_weather=False, name="Full system, no weather buffer"),
