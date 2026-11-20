@@ -44,7 +44,7 @@ async function getJson(path) {
   return response.json()
 }
 
-// POST helper for the /ml/* endpoints (forecast/risk) - takes a JSON body
+// POST helper for the /optimize and /ml/* endpoints - takes a JSON body
 // and otherwise behaves exactly like getJson above (same token handling).
 async function postJson(path, body) {
   const token = getToken()
@@ -60,10 +60,13 @@ async function postJson(path, body) {
 
   if (response.status === 401 || response.status === 403) {
     clearToken()
+    window.location.href = '/login'
+    return new Promise(() => {})
   }
 
   if (!response.ok) {
-    throw new Error(`${path} failed: ${response.status}`)
+    const detail = await response.json().catch(() => null)
+    throw new Error(detail?.detail || `${path} failed: ${response.status}`)
   }
   return response.json()
 }
@@ -97,6 +100,10 @@ export function fetchInventory() {
 
 export function fetchPriorities() {
   return getJson('/priorities/')
+}
+
+export function fetchShipmentPlan(overrides = {}) {
+  return postJson('/optimize/', overrides)
 }
 
 export function fetchForecast(facilityId, productId) {

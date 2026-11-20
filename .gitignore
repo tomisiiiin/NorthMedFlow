@@ -22,3 +22,6 @@ Thumbs.db
 *.csv
 !frontend/**/*.csv
 data/raw/
+
+# Personal, not for the shared repo
+docs/learning-notes.md

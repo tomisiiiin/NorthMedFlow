@@ -34,3 +34,7 @@ xgboost==2.1.4
 bcrypt==4.2.1
 PyJWT[crypto]==2.15.0
 
+# SCRUM-46: shipment optimization solver (PuLP with its bundled CBC solver).
+# Pinned to 2.9.0: PuLP 4.x rewrote its core and changed the variable API
+# (LpVariable(..., cat=...) no longer works), so unpinned installs break the solver.
+pulp==2.9.0

@@ -1,0 +1,51 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend tests (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+
+      - name: Generate the synthetic usage dataset
+        working-directory: backend
+        run: python -m scripts.generate_usage_data
+
+      - name: Run tests
+        working-directory: backend
+        run: pytest
+
+  frontend:
+    name: Frontend tests (vitest)
+    # windows-latest, not ubuntu: package.json pins a Windows-only native
+    # dependency (@rolldown/binding-win32-x64-msvc), since that's what both
+    # of us develop on. npm refuses to install it on Linux.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run tests
+        working-directory: frontend
+        run: npx vitest run
