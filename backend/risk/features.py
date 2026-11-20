@@ -23,8 +23,20 @@ usage alone but is riskier than a flat one with the same average). Future
 real-world data (actual stockout events, not a rule-derived label) would
 be the next step to properly test generalization beyond what the rule
 already encodes.
+
+Update (SCRUM-53 follow-up): that is exactly what the policy evaluation found -
+a classifier trained on the rule label changed no shipment decision. The
+production classifier is now trained on an OUTCOME label instead: for a
+snapshot at day t with stock S and delivery time L, did the usage that
+actually happened over days t..t+L use up S? (outcome_label below). That
+depends on future demand the features can't see, so the model has to learn
+genuine risk - how likely a recent average is to under-estimate the next
+L days given its volatility and trend - and its probability means
+"chance of running out before resupply", not a restated rule. The rule label
+is still available (no future_quantities) so the two can be compared.
 """
 
+import math
 from dataclasses import dataclass
 
 from app.scoring import calculate_buffer_days, calculate_days_remaining
@@ -80,6 +92,32 @@ def compute_usage_statistics(daily_quantities: list[float]) -> dict:
     }
 
 
+def realized_demand(future_quantities: list[float], days: float) -> float:
+    """
+    Usage that actually happened over the next `days` days (fractional days count
+    pro rata), from the daily values that follow the snapshot, oldest first.
+    """
+    if days < 0:
+        raise ValueError("days must be non-negative.")
+    whole = int(days)
+    needed = math.ceil(days)
+    if len(future_quantities) < needed:
+        raise ValueError(f"Need {needed} future days of usage, got {len(future_quantities)}.")
+    total = float(sum(future_quantities[:whole]))
+    if days > whole:
+        total += (days - whole) * future_quantities[whole]
+    return total
+
+
+def outcome_label(quantity_on_hand: float, future_quantities: list[float], delivery_time_days: float) -> int:
+    """
+    Outcome label (SCRUM-53 follow-up): 1 if the usage that ACTUALLY happened before
+    resupply arrived used up the stock, else 0. Unlike the rule label, this is not
+    a function of the features - it depends on demand the model can't see.
+    """
+    return 1 if realized_demand(future_quantities, delivery_time_days) >= quantity_on_hand else 0
+
+
 @dataclass
 class StockoutFeatureRow:
     facility: str
@@ -91,8 +129,9 @@ class StockoutFeatureRow:
     avg_usage: float
     usage_std: float
     usage_trend: float
-    at_risk: int  # the label: 1 if buffer_days <= 0 (scoring.py's rule), else 0
+    at_risk: int  # the label - see label_source
     quantity_on_hand_is_synthetic: bool = False
+    label_source: str = "rule"  # "rule": buffer_days <= 0 (scoring.py); "outcome": realized usage used up the stock
 
 
 def build_feature_row(
@@ -104,6 +143,7 @@ def build_feature_row(
     criticality: str,
     daily_quantities: list[float],
     quantity_on_hand_is_synthetic: bool = False,
+    future_quantities: list[float] | None = None,
 ) -> StockoutFeatureRow:
     """
     One labeled training example for a single facility/product snapshot.
@@ -112,12 +152,21 @@ def build_feature_row(
     a hypothetical value instead (e.g. to balance a training set that has
     no real at-risk examples) - set quantity_on_hand_is_synthetic=True
     when it is, so that's never silently lost.
+
+    Label: with future_quantities (the usage that followed the snapshot), the
+    outcome label - did realized usage before resupply use up the stock?
+    Without it, the original rule label (buffer_days <= 0), kept for comparison.
     """
     stats = compute_usage_statistics(daily_quantities)
 
-    days_remaining = calculate_days_remaining(quantity_on_hand, stats["avg_usage"])
-    buffer_days = calculate_buffer_days(days_remaining, delivery_time_days)
-    at_risk = 1 if buffer_days <= 0 else 0
+    if future_quantities is not None:
+        at_risk = outcome_label(quantity_on_hand, future_quantities, delivery_time_days)
+        label_source = "outcome"
+    else:
+        days_remaining = calculate_days_remaining(quantity_on_hand, stats["avg_usage"])
+        buffer_days = calculate_buffer_days(days_remaining, delivery_time_days)
+        at_risk = 1 if buffer_days <= 0 else 0
+        label_source = "rule"
 
     return StockoutFeatureRow(
         facility=facility,
@@ -131,6 +180,7 @@ def build_feature_row(
         usage_trend=stats["usage_trend"],
         at_risk=at_risk,
         quantity_on_hand_is_synthetic=quantity_on_hand_is_synthetic,
+        label_source=label_source,
     )
 
 

@@ -58,3 +58,19 @@ outcome data, which doesn't exist in this project yet.
 `train_logistic_regression` is kept (not deleted) as the comparison baseline and as a fallback
 worth re-checking if the dataset's composition changes again (e.g. once real weather/transport
 data feeds into a future version of this model).
+
+## Update (SCRUM-53 follow-up): trained on real outcomes, not the rule
+
+The policy evaluation (`docs/policy-evaluation.md`) found that the classifier above changed no shipment decision,
+because its label is the `buffer_days <= 0` rule computed from its own features - it can only re-learn that rule.
+
+The production classifier (`risk/dataset.py`, `risk/predictor.py`) is now trained on an **outcome label**: for a
+snapshot with stock S and delivery time L, did the usage that actually happened over the next L days use up S? Same
+features, same XGBoost settings. A pair needs L days of usage after a window for it to be labelled, so a very young
+database may have nothing to train on yet; that is now a clean 404 / "prediction unavailable" instead of an error.
+
+Scored on held-out future days against what actually happened (chronological split, 5 seeds x 3 noise levels,
+`python -m scripts.evaluate_stockout_labels`), the outcome-label model beats the rule-label model in every seed at
+every noise level, and beats the plain V1 rule only when demand is noisy (30% extra noise: Brier 0.051 vs 0.070).
+A logistic regression on the same labels is as accurate on probabilities (Brier) - XGBoost ranks risk best (AUC)
+but is less well calibrated. Full tables: "Stockout-risk classifier" in `docs/policy-evaluation.md`.

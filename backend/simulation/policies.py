@@ -168,19 +168,22 @@ class BaseStockPolicy:
 # Full system
 # ---------------------------------------------------------------------------
 
-def train_stockout_classifier(views):
+def train_stockout_classifier(views, label="outcome"):
     """
     The production classifier (risk/models.py), trained the way risk/dataset.py
     builds its training set - 28-day-stride windows, stock levels swept around
-    each pair's breakeven - but on the pre-replay history only, so it never
-    sees the days it will be asked about.
+    each pair's breakeven, outcome labels by default - but on the pre-replay
+    history only, so it never sees the days it will be asked about (an outcome
+    label's "future" days all come from inside the history too).
     """
     rows = []
     for view in views:
+        future_days = math.ceil(view.lead_time_days) if label == "outcome" else 0
         for item in view.items:
             history = list(view.history.get(item.product, ()))
-            for window_end in range(MIN_HISTORY_DAYS, len(history) + 1, WINDOW_STRIDE_DAYS):
+            for window_end in range(MIN_HISTORY_DAYS, len(history) - future_days + 1, WINDOW_STRIDE_DAYS):
                 window = history[:window_end]
+                future = history[window_end:window_end + future_days] if label == "outcome" else None
                 breakeven = compute_usage_statistics(window)["avg_usage"] * view.lead_time_days
                 for multiplier in SYNTHETIC_STOCK_MULTIPLIERS:
                     row = build_feature_row(
@@ -192,6 +195,7 @@ def train_stockout_classifier(views):
                         criticality=item.criticality,
                         daily_quantities=window,
                         quantity_on_hand_is_synthetic=True,
+                        future_quantities=future,
                     )
                     rows.append({"at_risk": row.at_risk, **to_feature_dict(row)})
     data = pd.DataFrame(rows)
@@ -208,14 +212,15 @@ class FullSystemPolicy:
     use_weather=False     ablation: no weather delay buffer (B = 0)
     """
 
-    def __init__(self, use_risk_model=True, use_weather=True, name=None):
+    def __init__(self, use_risk_model=True, use_weather=True, name=None, risk_label="outcome"):
         self.use_risk_model = use_risk_model
         self.use_weather = use_weather
+        self.risk_label = risk_label  # "outcome" (production) or "rule" (the original label)
         self.name = name or "Full system"
         self.classifier = None
 
     def prepare(self, views):
-        self.classifier = train_stockout_classifier(views) if self.use_risk_model else None
+        self.classifier = train_stockout_classifier(views, self.risk_label) if self.use_risk_model else None
 
     def _probabilities(self, context, histories) -> dict:
         if self.classifier is None:
@@ -281,12 +286,13 @@ class FullSystemPolicy:
 
 
 def default_policies():
-    """The three policies SCRUM-53 compares, the classical baseline, and the two full-system ablations."""
+    """The three SCRUM-53 policies, the classical baseline, and the full-system ablations/variants."""
     return [
         NaivePolicy(),
         V1RulePolicy(),
         BaseStockPolicy(),
         FullSystemPolicy(),
         FullSystemPolicy(use_risk_model=False, name="Full system, no stockout-risk model"),
+        FullSystemPolicy(risk_label="rule", name="Full system, rule-label risk model"),
         FullSystemPolicy(use_weather=False, name="Full system, no weather buffer"),
     ]

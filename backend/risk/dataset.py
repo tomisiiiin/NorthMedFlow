@@ -25,6 +25,7 @@ quantity_on_hand_is_synthetic so this is never hidden or confused with
 real inventory data.
 """
 
+import math
 from collections import defaultdict
 
 from sqlalchemy import select
@@ -106,13 +107,20 @@ def load_snapshots(db: Session):
     return snapshots
 
 
-def build_dataset_rows(db: Session) -> list[dict]:
+def build_dataset_rows(db: Session, label: str = "outcome") -> list[dict]:
     """
     Builds the full list of labeled training rows from the live database.
     Returns plain dicts (facility, product, at_risk, quantity_on_hand_is_synthetic,
     + the numeric FEATURE_COLUMNS) - the caller decides what to do with
     them (write to CSV, build a DataFrame and train a model, etc).
+
+    label="outcome" (default, SCRUM-53 follow-up): each window is labelled by
+    whether the usage that actually followed it, over the pair's delivery
+    time, used up the stock - so a window needs that many days after it.
+    label="rule": the original buffer_days <= 0 label, kept for comparison.
     """
+    if label not in ("outcome", "rule"):
+        raise ValueError(f"label must be 'outcome' or 'rule', got {label!r}")
     usage_series = load_usage_series(db)
     delivery_times = load_delivery_times(db)
     snapshots = load_snapshots(db)
@@ -130,8 +138,11 @@ def build_dataset_rows(db: Session) -> list[dict]:
         if len(daily_quantities) < MIN_HISTORY_DAYS:
             continue
 
-        for window_end in range(MIN_HISTORY_DAYS, len(daily_quantities) + 1, WINDOW_STRIDE_DAYS):
+        future_days = math.ceil(delivery_time_days) if label == "outcome" else 0
+        last_window_end = len(daily_quantities) - future_days
+        for window_end in range(MIN_HISTORY_DAYS, last_window_end + 1, WINDOW_STRIDE_DAYS):
             window = daily_quantities[:window_end]
+            future = daily_quantities[window_end:window_end + future_days] if label == "outcome" else None
             stats = compute_usage_statistics(window)
             breakeven_stock = stats["avg_usage"] * delivery_time_days
 
@@ -149,11 +160,13 @@ def build_dataset_rows(db: Session) -> list[dict]:
                     criticality=criticality,
                     daily_quantities=window,
                     quantity_on_hand_is_synthetic=is_synthetic,
+                    future_quantities=future,
                 )
                 rows.append({
                     "facility": feature_row.facility,
                     "product": feature_row.product,
                     "at_risk": feature_row.at_risk,
+                    "label_source": feature_row.label_source,
                     "quantity_on_hand_is_synthetic": feature_row.quantity_on_hand_is_synthetic,
                     **to_feature_dict(feature_row),
                 })

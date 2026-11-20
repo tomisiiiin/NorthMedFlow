@@ -159,6 +159,32 @@ class TestStockoutRiskEndpoint:
 
         assert response.status_code == 404
 
+    def test_404_not_500_when_history_is_too_short_to_train_on_outcomes(self, client, db_session):
+        """
+        Outcome labels need usage AFTER each training window: 16 days of history with a 5-day
+        delivery time leaves no window (14 + 5 > 16). That must be a clean 404, and the plan must
+        still be built, falling back to "no extra risk" with a note.
+        """
+        facility, product = seed_facility_and_product(db_session)
+        facility.weekly_shipment_capacity_kg = 500.0
+        seed_usage(db_session, facility, product, days=16, quantity_used=10)
+        db_session.add(
+            Inventory(facility_id=facility.id, product_id=product.id, quantity_on_hand=20, reorder_point=50)
+        )
+        seed_delivered_shipment(db_session, facility, product, delivery_days=5)
+        db_session.commit()
+
+        response = client.post(
+            "/ml/risk",
+            json={"facility_id": str(facility.id), "product_id": str(product.id)},
+        )
+        plan = client.post("/optimize/", json={})
+
+        assert response.status_code == 404
+        assert "Not enough usage history" in response.json()["detail"]
+        assert plan.status_code == 200
+        assert any("stockout-risk prediction unavailable" in note for note in plan.json()["notes"])
+
 
 class TestTransportRiskEndpoint:
     def test_returns_a_risk_level_from_the_latest_real_observation(self, client, db_session):
