@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Facility, MedicalProduct
-from app.schemas import OptimizeRequest, OptimizeResponse
+from app.schemas import OptimizeRequest, OptimizeResponse, WhatIfRequest, WhatIfResponse
 from optimization.explanations import explain_plan
 from optimization.inputs import build_optimizer_inputs
 from optimization.solver import OptimizationInputError, SolverSettings, optimize_shipments
+from optimization.whatif import Disruption, WhatIfInputError, apply_disruptions
 
 router = APIRouter()
 
@@ -45,27 +46,7 @@ def _explanation_to_dict(explanation):
     }
 
 
-@router.post("/", response_model=OptimizeResponse)
-def optimize(
-    data: OptimizeRequest,
-    db: Annotated[Session, Depends(get_db)],
-):
-    settings_overrides = data.model_dump(exclude_none=True)
-    settings = SolverSettings(**settings_overrides)
-
-    facilities, supplies, input_notes = build_optimizer_inputs(db, settings.review_period_days)
-
-    try:
-        result = optimize_shipments(facilities, supplies, settings)
-    except OptimizationInputError as error:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error))
-
-    facility_names, product_names, units = _display_names(db)
-    report = explain_plan(
-        result, facilities, supplies, settings,
-        facility_names=facility_names, product_names=product_names, units=units,
-    )
-
+def _optimize_response(result, input_notes, report) -> dict:
     return {
         "status": result.status,
         "allocations": [
@@ -101,4 +82,71 @@ def optimize(
             }
             for summary in report.facility_summaries
         ],
+    }
+
+
+@router.post("/", response_model=OptimizeResponse)
+def optimize(
+    data: OptimizeRequest,
+    db: Annotated[Session, Depends(get_db)],
+):
+    settings_overrides = data.model_dump(exclude_none=True)
+    settings = SolverSettings(**settings_overrides)
+
+    facilities, supplies, input_notes = build_optimizer_inputs(db, settings.review_period_days)
+
+    try:
+        result = optimize_shipments(facilities, supplies, settings)
+    except OptimizationInputError as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error))
+
+    facility_names, product_names, units = _display_names(db)
+    report = explain_plan(
+        result, facilities, supplies, settings,
+        facility_names=facility_names, product_names=product_names, units=units,
+    )
+
+    return _optimize_response(result, input_notes, report)
+
+
+@router.post("/what-if", response_model=WhatIfResponse)
+def what_if(
+    data: WhatIfRequest,
+    db: Annotated[Session, Depends(get_db)],
+):
+    settings_overrides = data.model_dump(exclude={"disruptions"}, exclude_none=True)
+    settings = SolverSettings(**settings_overrides)
+
+    facilities, supplies, input_notes = build_optimizer_inputs(db, settings.review_period_days)
+
+    disruptions = [
+        Disruption(
+            scenario_type=d.scenario_type,
+            facility_id=str(d.facility_id),
+            magnitude=d.magnitude,
+        )
+        for d in data.disruptions
+    ]
+
+    try:
+        disrupted_facilities = apply_disruptions(facilities, disruptions)
+        baseline_result = optimize_shipments(facilities, supplies, settings)
+        simulated_result = optimize_shipments(disrupted_facilities, supplies, settings)
+    except (OptimizationInputError, WhatIfInputError) as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error))
+
+    facility_names, product_names, units = _display_names(db)
+    baseline_report = explain_plan(
+        baseline_result, facilities, supplies, settings,
+        facility_names=facility_names, product_names=product_names, units=units,
+    )
+    simulated_report = explain_plan(
+        simulated_result, disrupted_facilities, supplies, settings,
+        facility_names=facility_names, product_names=product_names, units=units,
+    )
+
+    return {
+        "baseline": _optimize_response(baseline_result, input_notes, baseline_report),
+        "simulated": _optimize_response(simulated_result, input_notes, simulated_report),
+        "disruptions_applied": data.disruptions,
     }

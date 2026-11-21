@@ -8,6 +8,7 @@ import InventoryView from './views/InventoryView'
 import DashboardView from './views/DashboardView'
 import RiskView from './views/RiskView'
 import ShipmentView from './views/ShipmentView'
+import WhatIfView from './views/WhatIfView'
 
 function App() {
   return (
@@ -22,6 +23,7 @@ function App() {
           <Route path="inventory" element={<InventoryView />} />
           <Route path="risk" element={<RiskView />} />
           <Route path="shipments" element={<ShipmentView />} />
+          <Route path="what-if" element={<WhatIfView />} />
         </Route>
       </Route>
     </Routes>

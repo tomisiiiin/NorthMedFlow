@@ -958,5 +958,42 @@ weeks) is a separate, bigger feature, not started. The what-if disruption simula
 
 ---
 
+## 2026-11-21 - SCRUM-52: what-if disruption simulator
+
+**Who:** Tomisin
+
+**Done:**
+- Wrote `docs/disruption-scenarios.md` before touching any code: a short paper trail for why these four
+  scenarios (plus a compound option), checked against real supply-chain risk taxonomies, northern Canada
+  ice-road reporting, and real scenario-planning software (Kinaxis), not invented from scratch. Also names what
+  we deliberately left out (cold-chain/demand-surge, scope creep past "transportation disruption") and what's
+  real future work that needs new mechanics (cascading failure, Monte Carlo sampling).
+- Added `backend/optimization/whatif.py`: applies one or two hypothetical transportation disruptions, severe
+  weather, reduced capacity, delayed delivery, restricted route, to a copy of the live facility inputs and
+  reruns the existing solver, no new solver mechanics, every scenario is just a different starting value for a
+  field `optimize_shipments` already reads.
+- Added `POST /optimize/what-if`, returning both the baseline and the simulated plan so they can be compared.
+  Refactored the existing `/optimize` response-building into a shared helper rather than duplicating it.
+- **Real bug found testing against live data, not just the mocked tests**: `restricted_route` set a facility's
+  capacity to `0.0`, but the solver only excludes a facility outright when capacity is `None` - 0.0 is a valid,
+  included capacity that just solves to a zero-quantity allocation. Fixed to clear capacity entirely, matching
+  the solver's existing "no capacity recorded" exclusion path.
+- Added the Shipment Plan's "What-If" view: a scenario builder (facility, scenario type, magnitude where one
+  applies) and a comparison list showing only what actually changed, not two full tables to compare by eye.
+- **Second real bug found testing live**: the comparison only showed a status pill, so an item whose rank moved
+  without its status changing (still "urgent" but now #19 instead of #23) looked like nothing happened at all.
+  Fixed to show the priority change explicitly when status stays the same. Covered by a regression test.
+- 30 new backend tests (`test_whatif.py`, `test_whatif_endpoint.py`) and 8 new frontend tests
+  (`WhatIfView.test.jsx`). Full backend suite: 381 passed. Full frontend suite: 81 passed. Verified live against
+  the real database for every scenario type, including the compound case (reduced capacity and a delayed
+  delivery together), which correctly cascades a facility's items from urgent through partially covered to no
+  space found as the disruption worsens.
+
+**Not done yet:** Aditi's dynamic data feature is still separate and unaffected by this (the simulator always
+reads whatever is live in the database at request time). Cold-chain/demand-surge scenarios and anything
+probabilistic are flagged as real future work in the formulation doc, not started here.
+
+---
+
 <!-- Add new entries above this line, newest first is fine too, pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
