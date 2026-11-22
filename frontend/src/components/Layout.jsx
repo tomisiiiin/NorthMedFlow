@@ -53,6 +53,7 @@ const NAV_ITEMS = [
   { to: '/inventory', label: 'Inventory' },
   { to: '/risk', label: 'Risk View' },
   { to: '/shipments', label: 'Shipment Plan' },
+  { to: '/what-if', label: 'What-If' },
 ]
 
 const linkClasses = ({ isActive }) =>

@@ -245,3 +245,24 @@ class OptimizeResponse(BaseModel):
     notes: list[str]
     explanations: list[ExplanationResponse]
     facility_summaries: list[FacilitySummaryResponse]
+
+
+class DisruptionRequest(BaseModel):
+    scenario_type: Literal["severe_weather", "reduced_capacity", "delayed_delivery", "restricted_route"]
+    facility_id: UUID
+    # Percent reduced (0-100) for reduced_capacity, extra days for delayed_delivery; unused
+    # (and ignored) for severe_weather/restricted_route, which have no magnitude to set.
+    magnitude: float | None = Field(default=None, gt=0)
+
+
+class WhatIfRequest(BaseModel):
+    disruptions: list[DisruptionRequest] = Field(min_length=1, max_length=2)
+    review_period_days: float | None = Field(default=None, ge=0)
+    alpha: float | None = Field(default=None, ge=0)
+    fleet_capacity_kg: float | None = Field(default=None, ge=0)
+
+
+class WhatIfResponse(BaseModel):
+    baseline: OptimizeResponse
+    simulated: OptimizeResponse
+    disruptions_applied: list[DisruptionRequest]

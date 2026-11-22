@@ -117,3 +117,7 @@ export function fetchStockoutRisk(facilityId, productId) {
 export function fetchTransportRisk(facilityId) {
   return postJson('/ml/transport-risk', { facility_id: facilityId })
 }
+
+export function fetchWhatIf(disruptions, overrides = {}) {
+  return postJson('/optimize/what-if', { disruptions, ...overrides })
+}
