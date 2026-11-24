@@ -10,6 +10,15 @@ a missing inventory count (stock_on_hand=None) and no-demand pairs
 (daily_demand <= 0). This module's job is building the FacilityInput/
 SupplyInput lists with the documented fallbacks already applied, so the
 solver only ever sees validated numbers or an intentional None.
+
+SCRUM-62 adds one exception to "no usage history -> excluded": a pair with
+no usage history at all is still included, using a conservative per-illness-
+category demand estimate instead of a forecast, when its product has an
+illness_category with a defined fallback (ILLNESS_COLD_START_DAILY_DEMAND
+below). This is the case a brand-new need falls into - a facility's first
+ever patient needing a product it has never stocked before has, by
+definition, no usage history to forecast from, and would otherwise vanish
+from the plan entirely rather than simply being deprioritized.
 """
 
 from collections import defaultdict
@@ -38,6 +47,19 @@ DEMAND_STD_WINDOW_DAYS = 28
 
 # Table 3 of the formulation doc: B(f) by transport-risk level, days.
 DELAY_BUFFER_DAYS = {"low": 0.0, "moderate": 2.0, "high": 5.0, "unknown": 2.0}
+
+# Cold-start demand fallback by illness category (SCRUM-62): units/day assumed for a
+# facility/product pair with no usage history yet, so it still gets planned instead of
+# excluded. A conservative, documented placeholder standing in for standard treatment
+# dosing, not real clinical data - reported as a note whenever it's used, and replaced by
+# the real forecast as soon as the facility has actual usage history for the product.
+ILLNESS_COLD_START_DAILY_DEMAND = {
+    "infectious": 3.0,
+    "trauma": 1.0,
+    "oncology": 1.0,
+    "chronic": 2.0,
+    "respiratory": 2.0,
+}
 
 
 def _forecast_demand(daily_quantities):
@@ -248,10 +270,17 @@ def build_supply_inputs(db: Session, notes: list[str], horizons: dict | None = N
         pair = (inventory.facility_id, inventory.product_id)
         label = f"{product.name} at {facility.community}"
         daily_quantities = usage_series.get(pair, [])
+        cold_start_demand = None
 
         if not daily_quantities:
-            notes.append(f"{label}: no usage history, excluded.")
-            continue
+            cold_start_demand = ILLNESS_COLD_START_DAILY_DEMAND.get(product.illness_category)
+            if cold_start_demand is None:
+                notes.append(f"{label}: no usage history, excluded.")
+                continue
+            notes.append(
+                f"{label}: no usage history yet, used the {product.illness_category} category's standard "
+                f"demand estimate of {cold_start_demand} units/day instead of excluding it."
+            )
 
         pairs.append({
             "pair": pair,
@@ -259,6 +288,7 @@ def build_supply_inputs(db: Session, notes: list[str], horizons: dict | None = N
             "product": product,
             "label": label,
             "daily_quantities": daily_quantities,
+            "cold_start_demand": cold_start_demand,
             "delivery_time_days": delivery_times.get(pair),
             "quantity_on_hand": inventory.quantity_on_hand,
             "reorder_point": inventory.reorder_point,
@@ -275,19 +305,27 @@ def build_supply_inputs(db: Session, notes: list[str], horizons: dict | None = N
         if stockout_probability is None:
             notes.append(f"{p['label']}: stockout-risk prediction unavailable, used 0.")
 
+        cold_start_demand = p["cold_start_demand"]
+        daily_demand = cold_start_demand if cold_start_demand is not None else _forecast_demand(p["daily_quantities"])
+        # Cold-start items already got their own note above; _demand_std's "fewer than N
+        # days of history" note would just repeat the same fact in different words.
+        demand_std = 0.0 if cold_start_demand is not None else _demand_std(p["daily_quantities"], notes, p["label"])
+
         supplies.append(SupplyInput(
             facility=str(inventory.facility_id),
             product=str(inventory.product_id),
             criticality=product.criticality,
-            daily_demand=_forecast_demand(p["daily_quantities"]),
+            daily_demand=daily_demand,
             stock_on_hand=float(inventory.quantity_on_hand),
             unit_weight_kg=product.unit_weight_kg,
-            demand_std=_demand_std(p["daily_quantities"], notes, p["label"]),
+            demand_std=demand_std,
             stockout_probability=stockout_probability,
             safety_stock_units=learned_safety.get(p["pair"]),
             reorder_point=(
                 float(inventory.reorder_point) if inventory.reorder_point is not None else None
             ),
+            illness_category=product.illness_category,
+            demand_is_cold_start_estimate=cold_start_demand is not None,
         ))
     return supplies
 

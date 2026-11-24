@@ -16,8 +16,33 @@ def test_create_supply_returns_created_supply(client: TestClient):
     assert data["name"] == "Surgical Gloves"
     assert data["category"] == "PPE"
     assert data["unit"] == "box"
+    assert data["illness_category"] is None
     assert "id" in data
     assert "created_at" in data
+
+
+def test_create_supply_with_illness_category(client: TestClient):
+    response = client.post(
+        "/supplies/",
+        json={
+            "name": "Chemo Tablets",
+            "category": "Medication",
+            "unit": "bottle",
+            "illness_category": "oncology",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["illness_category"] == "oncology"
+
+
+def test_create_supply_rejects_an_unknown_illness_category(client: TestClient):
+    response = client.post(
+        "/supplies/",
+        json={"name": "Chemo Tablets", "category": "Medication", "unit": "bottle", "illness_category": "flu"},
+    )
+
+    assert response.status_code == 422
 
 
 def test_list_supplies_returns_supplies_alphabetically(client: TestClient):

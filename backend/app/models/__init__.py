@@ -67,6 +67,11 @@ class MedicalProduct(Base):
             name="medical_products_criticality_check",
         ),
         CheckConstraint(
+            "illness_category IN ('infectious', 'trauma', 'oncology', 'chronic', 'respiratory') "
+            "OR illness_category IS NULL",
+            name="medical_products_illness_category_check",
+        ),
+        CheckConstraint(
             "unit_weight_kg > 0",
             name="medical_products_unit_weight_positive",
         ),
@@ -86,6 +91,10 @@ class MedicalProduct(Base):
         default="essential",
         server_default=text("'essential'"),
     )
+    # Which illness this product treats (SCRUM-62), separate from the VEN
+    # criticality tier above. NULL for general supplies that aren't tied to
+    # one illness (gloves, masks, gauze, and most of the rest of the catalog).
+    illness_category: Mapped[str | None] = mapped_column(Text, nullable=True)
     unit: Mapped[str] = mapped_column(Text, nullable=False)
     # Optimization input (SCRUM-45): shipping weight of one stocked unit.
     # Synthetic until unit_weight_is_synthetic is false.

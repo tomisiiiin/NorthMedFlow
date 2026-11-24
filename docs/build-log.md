@@ -993,6 +993,41 @@ weeks) is a separate, bigger feature, not started. The what-if disruption simula
 reads whatever is live in the database at request time). Cold-chain/demand-surge scenarios and anything
 probabilistic are flagged as real future work in the formulation doc, not started here.
 
+## 2026-11-23 - SCRUM-62: illness-category weighting and cold-start priority
+
+**Who:** Tomisin
+
+**Done:**
+- Added `illness_category` to medical products (`infectious`, `trauma`, `oncology`, `chronic`, `respiratory`,
+  or null for a general supply not tied to one illness). Migration also adds three illness-specific products
+  to the catalog, since the existing 20 are all general supplies (gloves, masks, gauze) with nothing to tag.
+- Two mechanisms built off that one field, requested by our supervisor after we raised a real cold-start gap:
+  a facility's first-ever patient needing a product it has never stocked before has no usage history to
+  forecast from, so it used to be excluded from the plan entirely rather than just deprioritized.
+  1. Priority weighting: a new `gamma x illness weight` term added into the solver's existing risk weight
+     (`1 + alpha x stockout probability + gamma x illness weight`), same mechanism the ML stockout-risk weight
+     already uses to break ties within a criticality tier. Default weight is 0, so this changes nothing for any
+     product without an illness category.
+  2. Cold-start demand fallback: when a product/facility pair has no usage history, instead of being excluded,
+     its illness category's standard demand estimate is used so it still gets planned. A conservative,
+     documented placeholder, not real clinical dosing data, replaced automatically by the real forecast once
+     usage history builds up.
+- Updated the explanation generator so both are visible in plain language: the stockout-risk reason now names
+  the illness category when it affects priority, a new caveat discloses when demand came from the cold-start
+  estimate rather than a forecast, and ranking (`_priority_key`) was updated to match so displayed order always
+  agrees with what the solver actually did.
+- 16 new backend tests across the solver, explanation generator, the live `/optimize` endpoint, and the
+  supplies CRUD endpoint. Full backend suite: 397 passed. Full frontend suite: 81 passed (no frontend code
+  changed - the new reasoning text shows up through the Shipment view's existing reason/caveat rendering).
+- Verified live against the real database: the seeded chemotherapy product at Iqaluit, which had zero usage
+  history, now ships (rank 7, status urgent) instead of being silently excluded, with the explanation correctly
+  naming the oncology category and showing the cold-start note.
+
+**Not done yet:** No admin UI to create new illness-specific products yet (the three added here are seeded
+directly); the existing `POST /supplies/` endpoint accepts `illness_category` for when that UI exists. Aditi's
+dynamic data feature is separate and unaffected (this only adds one nullable column and two additive code
+paths, nothing existing was changed in shape).
+
 ---
 
 <!-- Add new entries above this line, newest first is fine too, pick one order and stay

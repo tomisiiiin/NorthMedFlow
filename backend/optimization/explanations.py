@@ -31,6 +31,8 @@ import re
 from dataclasses import dataclass, field
 
 from optimization.solver import (
+    DEFAULT_ILLNESS_WEIGHT,
+    ILLNESS_WEIGHT,
     TIERS,
     Allocation,
     FacilityInput,
@@ -139,6 +141,15 @@ def _is_zero(value) -> bool:
     return abs(value) <= TOLERANCE
 
 
+def _illness_term(supply, settings) -> float:
+    """gamma x illness weight for this supply, 0 when there's no supply or no illness
+    category - mirrors the same term the solver adds into risk_weight (SCRUM-62)."""
+    if supply is None or supply.illness_category is None:
+        return 0.0
+    weight = (settings.illness_weight or ILLNESS_WEIGHT).get(supply.illness_category, DEFAULT_ILLNESS_WEIGHT)
+    return settings.gamma * weight
+
+
 def risk_band(probability) -> str:
     if probability >= HIGH_RISK_THRESHOLD:
         return "high"
@@ -233,23 +244,45 @@ def _demand_reason(allocation, supply, unit) -> Reason:
     return Reason(factor="demand", text=text, facts=facts)
 
 
-def _stockout_risk_reason(allocation, settings) -> Reason:
+def _stockout_risk_reason(allocation, supply, settings) -> Reason:
     probability = allocation.stockout_probability_used
     facts = {"stockout_probability": probability, "alpha": settings.alpha}
     percent = format_percent(probability)
+    illness_term = _illness_term(supply, settings)
 
-    if _is_zero(settings.alpha):
+    if _is_zero(settings.alpha) and _is_zero(illness_term):
         text = (f"The stockout-risk model estimates a {percent} chance of running out, but risk "
                 f"weighting was switched off for this run, so it did not affect the plan.")
     else:
-        # The solver multiplies this item's stockout-days by 1 + alpha x probability.
-        risk_weight = 1 + settings.alpha * probability
+        # The solver multiplies this item's stockout-days by 1 + alpha x probability + gamma x illness weight.
+        risk_weight = 1 + settings.alpha * probability + illness_term
         facts["risk_weight"] = risk_weight
-        text = (f"The stockout-risk model estimates a {risk_band(probability)} ({percent}) chance of running "
-                f"out, so in the plan a shortage of this item counts {format_number(risk_weight)} times as "
-                f"much as one with no predicted risk.")
+        if illness_term > TOLERANCE:
+            facts["illness_category"] = supply.illness_category
+            text = (f"The stockout-risk model estimates a {risk_band(probability)} ({percent}) chance of "
+                    f"running out, and this item is in the {supply.illness_category} illness category, so "
+                    f"in the plan a shortage of it counts {format_number(risk_weight)} times as much as one "
+                    f"with no predicted risk or illness weighting.")
+        else:
+            text = (f"The stockout-risk model estimates a {risk_band(probability)} ({percent}) chance of running "
+                    f"out, so in the plan a shortage of this item counts {format_number(risk_weight)} times as "
+                    f"much as one with no predicted risk.")
 
     return Reason(factor="stockout_risk", text=text, facts=facts)
+
+
+def _illness_only_reason(supply, settings) -> Reason:
+    """Illness-category weight on its own, for when there's no stockout-risk prediction to
+    combine it with - never claims a probability the plan doesn't actually have."""
+    illness_term = _illness_term(supply, settings)
+    risk_weight = 1 + illness_term
+    return Reason(
+        factor="stockout_risk",
+        text=(f"No stockout-risk prediction was available, but this item is in the "
+              f"{supply.illness_category} illness category, so in the plan a shortage of it still "
+              f"counts {format_number(risk_weight)} times as much as one with no illness weighting."),
+        facts={"illness_category": supply.illness_category, "risk_weight": risk_weight},
+    )
 
 
 def _transport_reasons(allocation, facility, settings, facility_name) -> tuple[list[Reason], list[str]]:
@@ -388,13 +421,22 @@ def explain_allocation(
     else:
         caveats.append("Stock and demand details for this item were not available, so they are not explained here.")
 
+    if supply is not None and supply.demand_is_cold_start_estimate:
+        caveats.append(
+            f"There is no usage history yet for this item at this facility, so its demand is a standard "
+            f"estimate for the {supply.illness_category} illness category rather than a forecast. It will "
+            f"switch to a real forecast once usage history builds up."
+        )
+
     if supply is not None and supply.stockout_probability is None:
         caveats.append(
             "No stockout-risk prediction was available for this item, so the plan assumed no extra risk. "
             "Its real risk may be higher than the plan reflects."
         )
+        if _illness_term(supply, settings) > TOLERANCE:
+            reasons.append(_illness_only_reason(supply, settings))
     else:
-        reasons.append(_stockout_risk_reason(allocation, settings))
+        reasons.append(_stockout_risk_reason(allocation, supply, settings))
 
     if facility is not None:
         transport_reasons, transport_caveats = _transport_reasons(allocation, facility, settings, facility_name)
@@ -489,10 +531,10 @@ def _summarize_facility(facility, explanations, allocations, capacity_used, faci
     return FacilitySummary(facility.facility, facility_name, text, facts)
 
 
-def _priority_key(allocation, settings):
+def _priority_key(allocation, supply, settings):
     """Mirrors the solver's order: tier first, then risk-weighted stockout-days, then safety-stock gap."""
     probability = allocation.stockout_probability_used
-    risk_weight = 1 + settings.alpha * probability
+    risk_weight = 1 + settings.alpha * probability + _illness_term(supply, settings)
     return (
         TIERS.index(allocation.criticality),
         -risk_weight * allocation.stockout_days_before,
@@ -542,7 +584,7 @@ def explain_plan(
 
     needing = [p for p in paired if p[0].status != STATUS_NOT_NEEDED]
     not_needed = [p for p in paired if p[0].status == STATUS_NOT_NEEDED]
-    needing.sort(key=lambda p: _priority_key(p[1], settings))
+    needing.sort(key=lambda p: _priority_key(p[1], p[2], settings))
     for rank, (explanation, _, _) in enumerate(needing, start=1):
         explanation.rank = rank
 
