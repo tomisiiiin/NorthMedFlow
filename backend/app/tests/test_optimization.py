@@ -186,6 +186,57 @@ def test_ml_risk_weight_shifts_protection_to_higher_risk_item():
     assert with_ml[n95].stockout_days_after > without_ml[n95].stockout_days_after
 
 
+def test_illness_category_shifts_protection_to_the_flagged_item():
+    """SCRUM-62: with gamma > 0, an infectious-category item outranks an unflagged item in
+    the same tier that would otherwise be identical, the same way the ML risk weight does."""
+    facilities = [FacilityInput("Clinic", capacity_kg=60, lead_time_days=6, delay_buffer_days=2)]
+    supplies = [
+        SupplyInput("Clinic", "Antibiotics", "vital", daily_demand=8, stock_on_hand=40,
+                    unit_weight_kg=1.1, stockout_probability=0.3, illness_category="infectious"),
+        SupplyInput("Clinic", "Bandages", "vital", daily_demand=8, stock_on_hand=40,
+                    unit_weight_kg=1.1, stockout_probability=0.3),
+    ]
+
+    with_illness = _by_pair(optimize_shipments(facilities, supplies, SolverSettings(gamma=1.0)))
+    without_illness = _by_pair(optimize_shipments(facilities, supplies, SolverSettings(gamma=0.0)))
+
+    flagged = ("Clinic", "Antibiotics")
+    unflagged = ("Clinic", "Bandages")
+    assert with_illness[flagged].stockout_days_after < without_illness[flagged].stockout_days_after
+    assert with_illness[unflagged].stockout_days_after > without_illness[unflagged].stockout_days_after
+
+
+def test_illness_category_defaults_to_no_effect():
+    """A product with no illness_category (the default, and most of the real catalog) must
+    produce exactly the same plan with or without gamma - this is purely additive."""
+    facilities, supplies = _worked_example(capacity_kg=60)
+
+    with_gamma = optimize_shipments(facilities, supplies, SolverSettings(gamma=1.0))
+    without_gamma = optimize_shipments(facilities, supplies, SolverSettings(gamma=0.0))
+
+    assert _by_pair(with_gamma) == _by_pair(without_gamma)
+
+
+def test_illness_weight_override_is_respected():
+    facilities = [FacilityInput("Clinic", capacity_kg=60, lead_time_days=6, delay_buffer_days=2)]
+    supplies = [
+        SupplyInput("Clinic", "Antibiotics", "vital", daily_demand=8, stock_on_hand=40,
+                    unit_weight_kg=1.1, stockout_probability=0.3, illness_category="chronic"),
+        SupplyInput("Clinic", "Bandages", "vital", daily_demand=8, stock_on_hand=40,
+                    unit_weight_kg=1.1, stockout_probability=0.3),
+    ]
+    settings = SolverSettings(gamma=1.0, illness_weight={"chronic": 5.0})
+
+    result = _by_pair(optimize_shipments(facilities, supplies, settings))
+
+    assert result[("Clinic", "Antibiotics")].stockout_days_after < result[("Clinic", "Bandages")].stockout_days_after
+
+
+def test_negative_gamma_is_rejected():
+    with pytest.raises(OptimizationInputError, match="gamma"):
+        optimize_shipments(SAMPLE_FACILITIES, SAMPLE_SUPPLIES, SolverSettings(gamma=-1.0))
+
+
 def test_worked_example_ample_capacity_meets_all_targets():
     facilities, supplies = _worked_example(capacity_kg=1000)
 

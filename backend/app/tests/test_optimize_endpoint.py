@@ -230,3 +230,81 @@ class TestLearnedSafetyStock:
         allocation = body["allocations"][0]
         # Constant usage: sigma = 0, so the normal formula adds no safety stock.
         assert allocation["full_target"] == pytest.approx(allocation["protection_target"])
+
+
+class TestIllnessCategoryWeighting:
+    """SCRUM-62: illness-category priority weighting and the cold-start demand fallback,
+    wired all the way from the database to the live /optimize/ response."""
+
+    def _seed_two_vital_items(self, db_session, flagged_category):
+        facility = Facility(
+            name="Iqaluit Health Centre", community="Iqaluit", province_territory="Nunavut",
+            weekly_shipment_capacity_kg=2.0,
+        )
+        flagged = MedicalProduct(name="Antibiotics", category="Medication", criticality="vital",
+                                  unit="box", unit_weight_kg=1.0, illness_category=flagged_category)
+        unflagged = MedicalProduct(name="Bandages", category="Wound Care", criticality="vital",
+                                    unit="box", unit_weight_kg=1.0)
+        db_session.add_all([facility, flagged, unflagged])
+        db_session.flush()
+
+        start = date(2026, 1, 1)
+        for product in (flagged, unflagged):
+            db_session.add(Inventory(facility_id=facility.id, product_id=product.id, quantity_on_hand=0))
+            db_session.add_all([
+                UsageRecord(facility_id=facility.id, product_id=product.id,
+                            usage_date=start + timedelta(days=i), quantity_used=1)
+                for i in range(20)
+            ])
+        db_session.commit()
+        return facility, flagged, unflagged
+
+    def test_illness_category_from_the_database_increases_its_share_of_a_tight_shipment(self, db_session, client):
+        _, flagged, unflagged = self._seed_two_vital_items(db_session, "infectious")
+
+        body = client.post("/optimize/", json={}).json()
+
+        by_product = {a["product_id"]: a for a in body["allocations"]}
+        assert by_product[str(flagged.id)]["quantity"] > by_product[str(unflagged.id)]["quantity"]
+
+    def test_product_with_no_usage_history_is_still_planned_when_its_illness_category_has_a_fallback(
+        self, db_session, client,
+    ):
+        """The actual scenario SCRUM-62 exists for: a facility's first-ever need for a product
+        it has never shipped before. Without the fallback this pair would simply be excluded."""
+        facility = Facility(
+            name="Iqaluit Health Centre", community="Iqaluit", province_territory="Nunavut",
+            weekly_shipment_capacity_kg=20.0,
+        )
+        product = MedicalProduct(name="Chemo Tablets", category="Medication", criticality="vital",
+                                  unit="bottle", unit_weight_kg=0.2, illness_category="oncology")
+        db_session.add_all([facility, product])
+        db_session.flush()
+        db_session.add(Inventory(facility_id=facility.id, product_id=product.id, quantity_on_hand=0))
+        db_session.commit()
+
+        body = client.post("/optimize/", json={}).json()
+
+        allocations = {a["product_id"]: a for a in body["allocations"]}
+        assert str(product.id) in allocations
+        assert allocations[str(product.id)]["quantity"] > 0
+        assert any("no usage history yet" in note and "oncology" in note for note in body["notes"])
+
+    def test_product_with_no_usage_history_and_no_illness_category_is_still_excluded(self, db_session, client):
+        """Unchanged behaviour (SCRUM-62 is additive): a general supply with no history and no
+        illness category must still be excluded, not silently planned."""
+        facility = Facility(
+            name="Iqaluit Health Centre", community="Iqaluit", province_territory="Nunavut",
+            weekly_shipment_capacity_kg=20.0,
+        )
+        product = MedicalProduct(name="Gauze", category="Wound Care", criticality="essential",
+                                  unit="pack", unit_weight_kg=0.1)
+        db_session.add_all([facility, product])
+        db_session.flush()
+        db_session.add(Inventory(facility_id=facility.id, product_id=product.id, quantity_on_hand=0))
+        db_session.commit()
+
+        body = client.post("/optimize/", json={}).json()
+
+        assert all(a["product_id"] != str(product.id) for a in body["allocations"])
+        assert any("no usage history, excluded" in note for note in body["notes"])

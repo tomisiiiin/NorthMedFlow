@@ -25,6 +25,14 @@ demand beat the forecast - a classical base-stock policy had fewer vital
 stockouts. SolverSettings(protect_vital_safety_stock=False) restores the
 original order (used to compare the two in the evaluation).
 
+SCRUM-62 added a second tie-break weight alongside the ML stockout-risk
+weight: an illness-category weight, so a product treating something like an
+active infectious outbreak outranks another product in the same criticality
+tier. Both weights combine into one risk_weight per item (1 + alpha x
+stockout probability + gamma x illness weight) and are used identically
+everywhere risk_weight already was - this is an additional tie-break input,
+not a new stage.
+
 Why staged rather than one weighted sum: a scratch solve during SCRUM-45 showed
 a single weighted sum fully stocking light non-essential bandages while vital
 IV fluid bags stayed short, and the ML risk weight changing no decision. See
@@ -46,11 +54,26 @@ TIERS = ("vital", "essential", "non_essential")
 # Stage-4 weight per tier (the same 3/2/1 VEN weights as app/scoring.py).
 CRITICALITY_WEIGHTS = {"vital": 3, "essential": 2, "non_essential": 1}
 
+# Illness-category priority weight (SCRUM-62). A documented judgment call about relative
+# clinical urgency, not a clinically validated scale, used to break ties within a
+# criticality tier the same way the ML stockout-risk weight below already does. A product
+# with no illness category (most of the catalog - gloves, masks, gauze, and the rest of
+# the general supplies) gets DEFAULT_ILLNESS_WEIGHT, so it never contributes anything.
+ILLNESS_WEIGHT = {
+    "infectious": 1.0,  # outbreak and public-health risk, spreads if under-supplied
+    "trauma": 0.75,  # acute and time-critical, but a single, contained case
+    "oncology": 0.75,  # ongoing treatment, interrupting it has lasting harm
+    "chronic": 0.4,  # steady, ongoing need but more bufferable day to day
+    "respiratory": 0.4,
+}
+DEFAULT_ILLNESS_WEIGHT = 0.0
+
 # Safety-stock service levels: roughly 95%, 90% and 80% cycle service.
 SERVICE_LEVEL_Z = {"vital": 1.65, "essential": 1.28, "non_essential": 0.84}
 
 DEFAULT_REVIEW_PERIOD_DAYS = 7  # weekly scheduled shipments
 DEFAULT_ALPHA = 1.0  # weight on the ML stockout probability; 0 = ablation
+DEFAULT_GAMMA = 0.5  # weight on illness-category priority (SCRUM-62); 0 = no effect
 DEFAULT_EPSILON = 1e-3  # small tie-break weight on total stockout-days per tier
 
 # Slack added when locking a stage's optimum, so floating-point noise in the
@@ -87,6 +110,14 @@ class SupplyInput:
     # Safety stock in units, from a learned demand quantile (forecasting/quantile.py). None = the
     # normal approximation z_tier x sigma x sqrt(H). Must be >= 0.
     safety_stock_units: float | None = None
+    # SCRUM-62: which illness this product treats, if any; drives the illness-weight term
+    # below and the cold-start demand fallback in optimization/inputs.py. None for a
+    # general supply not tied to one illness.
+    illness_category: str | None = None
+    # True when daily_demand came from the illness category's standard estimate rather than
+    # real usage history (SCRUM-62 cold start). Context for the explanation generator only;
+    # the solver treats it the same as any other demand figure.
+    demand_is_cold_start_estimate: bool = False
 
 
 @dataclass(frozen=True)
@@ -100,6 +131,9 @@ class SolverSettings:
     service_level_z: dict | None = None
     # Stage 1b: cover vital safety stock before any lower tier's expected demand. False = original SCRUM-45 order.
     protect_vital_safety_stock: bool = True
+    gamma: float = DEFAULT_GAMMA  # weight on illness-category priority (SCRUM-62); 0 = no effect
+    # Optional override of ILLNESS_WEIGHT per category (sensitivity analysis); None = defaults.
+    illness_weight: dict | None = None
 
 
 @dataclass
@@ -163,11 +197,15 @@ def _validate(facilities, supplies, settings):
 
     _require_number(settings.review_period_days, "review_period_days", minimum=0)
     _require_number(settings.alpha, "alpha", minimum=0)
+    _require_number(settings.gamma, "gamma", minimum=0)
     _require_number(settings.epsilon, "epsilon", minimum=0)
     _require_number(settings.fleet_capacity_kg, "fleet_capacity_kg", allow_none=True, minimum=0)
     if settings.service_level_z is not None:
         for tier in TIERS:
             _require_number(settings.service_level_z.get(tier), f"service_level_z[{tier!r}]", minimum=0)
+    if settings.illness_weight is not None:
+        for category, weight in settings.illness_weight.items():
+            _require_number(weight, f"illness_weight[{category!r}]", minimum=0)
 
     names = set()
     for facility in facilities:
@@ -268,10 +306,11 @@ def optimize_shipments(facilities, supplies, settings=None):
             target = protection + supply.safety_stock_units
         else:
             target = protection + safety_stock(supply.criticality, supply.demand_std, coverage, settings.service_level_z)
+        illness_weight = (settings.illness_weight or ILLNESS_WEIGHT).get(supply.illness_category, DEFAULT_ILLNESS_WEIGHT)
         rows.append({
             "supply": supply,
             "pi": pi,
-            "risk_weight": 1 + settings.alpha * pi,
+            "risk_weight": 1 + settings.alpha * pi + settings.gamma * illness_weight,
             "coverage": coverage,
             "protection": protection,
             "target": target,

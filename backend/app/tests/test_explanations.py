@@ -245,6 +245,53 @@ class TestPrioritizationReasons:
             "Gloves for Clinic does not fit in this shipment; stock still lasts until the next delivery."
         )
 
+    def test_higher_illness_weight_gives_a_higher_rank_within_a_tier(self):
+        """SCRUM-62: two identical vital items, one flagged infectious, must rank by that weight."""
+        facilities = [FacilityInput("Clinic", capacity_kg=1000, lead_time_days=3)]
+        supplies = [
+            SupplyInput("Clinic", "Bandages", "vital", daily_demand=5, stock_on_hand=10,
+                        unit_weight_kg=1, stockout_probability=0.2),
+            SupplyInput("Clinic", "Antibiotics", "vital", daily_demand=5, stock_on_hand=10,
+                        unit_weight_kg=1, stockout_probability=0.2, illness_category="infectious"),
+        ]
+
+        report = run(facilities, supplies, SolverSettings(gamma=1.0))
+
+        assert [e.product for e in report.explanations] == ["Antibiotics", "Bandages"]
+
+    def test_illness_category_is_named_in_the_stockout_risk_reason(self):
+        facilities = [FacilityInput("Clinic", capacity_kg=1000, lead_time_days=3)]
+        supplies = [SupplyInput("Clinic", "Antibiotics", "vital", daily_demand=5, stock_on_hand=10,
+                                unit_weight_kg=1, stockout_probability=0.2, illness_category="infectious")]
+
+        explanation = run(facilities, supplies, SolverSettings(gamma=1.0)).explanations[0]
+        text = reason(explanation, "stockout_risk").text
+
+        assert "infectious illness category" in text
+
+    def test_illness_weight_is_still_named_without_a_stockout_prediction(self):
+        """No ML prediction to combine with, but the illness weight is real and still used -
+        it must say so without claiming a probability the plan doesn't have."""
+        facilities = [FacilityInput("Clinic", capacity_kg=1000, lead_time_days=3)]
+        supplies = [SupplyInput("Clinic", "Antibiotics", "vital", daily_demand=5, stock_on_hand=10,
+                                unit_weight_kg=1, stockout_probability=None, illness_category="infectious")]
+
+        explanation = run(facilities, supplies, SolverSettings(gamma=1.0)).explanations[0]
+        text = reason(explanation, "stockout_risk").text
+
+        assert "infectious illness category" in text
+        assert "chance of running out" not in text
+
+    def test_cold_start_demand_is_disclosed_as_a_caveat(self):
+        facilities = [FacilityInput("Clinic", capacity_kg=1000, lead_time_days=3)]
+        supplies = [SupplyInput("Clinic", "Chemo Tablets", "vital", daily_demand=1, stock_on_hand=0,
+                                unit_weight_kg=0.2, illness_category="oncology",
+                                demand_is_cold_start_estimate=True)]
+
+        explanation = run(facilities, supplies).explanations[0]
+
+        assert any("no usage history yet" in c and "oncology" in c for c in explanation.caveats)
+
 
 # ---------------------------------------------------------------------------
 # No unsupported claims
@@ -264,6 +311,14 @@ def _scenarios():
         SupplyInput("South", "Saline", "essential", daily_demand=6.25, stock_on_hand=200, unit_weight_kg=1,
                     demand_std=3, stockout_probability=0.05),
     ], SolverSettings(alpha=2.0)
+    yield "illness weighting and cold start", [
+        FacilityInput("Clinic", capacity_kg=50, lead_time_days=3),
+    ], [
+        SupplyInput("Clinic", "Antibiotics", "vital", daily_demand=5, stock_on_hand=10, unit_weight_kg=1,
+                    stockout_probability=0.4, illness_category="infectious"),
+        SupplyInput("Clinic", "Chemo Tablets", "vital", daily_demand=1, stock_on_hand=0, unit_weight_kg=0.2,
+                    stockout_probability=None, illness_category="oncology", demand_is_cold_start_estimate=True),
+    ], SolverSettings(gamma=1.0)
 
 
 @pytest.mark.parametrize("name, facilities, supplies, settings", list(_scenarios()), ids=lambda v: v if isinstance(v, str) else "")
