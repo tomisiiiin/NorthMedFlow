@@ -10,6 +10,7 @@ import {
   fetchForecast,
   fetchStockoutRisk,
   fetchTransportRisk,
+  fetchShipmentPlan,
 } from '../api/client'
 
 vi.mock('../api/client', () => ({
@@ -25,6 +26,9 @@ vi.mock('../api/client', () => ({
   fetchForecast: vi.fn().mockResolvedValue({ predicted_daily_usage: 5, model: 'Moving Average (7-day)' }),
   fetchStockoutRisk: vi.fn().mockResolvedValue({ at_risk: false, probability: 0.1, model: 'XGBoost' }),
   fetchTransportRisk: vi.fn().mockResolvedValue({ risk_level: 'low', explanation: 'No adverse weather indicators.' }),
+  // SCRUM-63: the equity tile's data source. Harmless default (no gap to show) so the
+  // existing tests below don't need to know it exists; the tile's own tests override it.
+  fetchShipmentPlan: vi.fn().mockResolvedValue({ equity_coverage: null }),
 }))
 
 // react-globe.gl needs real WebGL, which jsdom can't provide - see
@@ -349,5 +353,67 @@ describe('DashboardView', () => {
     const roster = await screen.findByRole('region', { name: 'Communities' })
     expect(await within(roster).findByText('Transport: High')).toBeInTheDocument()
     expect(fetchTransportRisk).toHaveBeenCalledWith('a')
+  })
+
+  describe('equity coverage tile', () => {
+    it('shows the gap when high-risk facilities are less covered', async () => {
+      mockApi({})
+      fetchShipmentPlan.mockResolvedValue({
+        equity_coverage: {
+          high_risk_coverage_pct: 60, low_risk_coverage_pct: 90, gap_percentage_points: 30,
+          high_risk_facility_count: 2, low_risk_facility_count: 3, note: null,
+        },
+      })
+
+      render(<DashboardView />)
+
+      const tile = await screen.findByRole('region', { name: 'Equity coverage' })
+      expect(within(tile).getByText('30 pts')).toBeInTheDocument()
+      expect(within(tile).getByText(/less fully covered/)).toBeInTheDocument()
+      expect(within(tile).getByText(/60% fully covered \(2\)/)).toBeInTheDocument()
+      expect(within(tile).getByText(/90% fully covered \(3\)/)).toBeInTheDocument()
+    })
+
+    it('shows no meaningful gap when coverage is roughly equal', async () => {
+      mockApi({})
+      fetchShipmentPlan.mockResolvedValue({
+        equity_coverage: {
+          high_risk_coverage_pct: 95, low_risk_coverage_pct: 95, gap_percentage_points: 0,
+          high_risk_facility_count: 1, low_risk_facility_count: 1, note: null,
+        },
+      })
+
+      render(<DashboardView />)
+
+      const tile = await screen.findByRole('region', { name: 'Equity coverage' })
+      expect(within(tile).getByText(/no meaningful coverage gap/)).toBeInTheDocument()
+    })
+
+    it('shows the note instead of numbers when there is not enough data', async () => {
+      mockApi({})
+      fetchShipmentPlan.mockResolvedValue({
+        equity_coverage: {
+          high_risk_coverage_pct: null, low_risk_coverage_pct: null, gap_percentage_points: null,
+          high_risk_facility_count: 0, low_risk_facility_count: 1,
+          note: 'Not enough facilities with a known, differing transport-risk level yet to compare.',
+        },
+      })
+
+      render(<DashboardView />)
+
+      expect(
+        await screen.findByText(/Not enough facilities with a known, differing transport-risk level/),
+      ).toBeInTheDocument()
+    })
+
+    it('renders nothing when the shipment plan fetch fails', async () => {
+      mockApi({})
+      fetchShipmentPlan.mockRejectedValue(new Error('solver timed out'))
+
+      render(<DashboardView />)
+
+      await screen.findByText('No communities are set up yet.')
+      expect(screen.queryByRole('region', { name: 'Equity coverage' })).not.toBeInTheDocument()
+    })
   })
 })

@@ -1028,6 +1028,31 @@ directly); the existing `POST /supplies/` endpoint accepts `illness_category` fo
 dynamic data feature is separate and unaffected (this only adds one nullable column and two additive code
 paths, nothing existing was changed in shape).
 
+## 2026-11-26 - SCRUM-63: equity coverage indicator on the Dashboard
+
+**Who:** Tomisin
+
+**Done:**
+- Added `compute_equity_coverage` to the explanation generator: compares how fully covered facilities with
+  elevated transport risk (moderate/high) are against low-risk facilities, using the per-item
+  `stockout_days_after` the plan already computes. No new solver mechanics, a pure read-only cut of existing
+  output. Facilities with unknown risk, or nothing planned to measure, are left out of both groups rather than
+  guessed into one.
+- Added `equity_coverage` to the `/optimize/` response (both the baseline and the simulated plan in
+  `/optimize/what-if`, since both already build on the same response shape).
+- Added a new Dashboard tile, "High-risk vs low-risk facility coverage," showing the percentage-point gap
+  between the two groups, or a clear note when there isn't enough data yet to compare. The Dashboard now also
+  fetches the shipment plan; if that fetch fails or is slow, the tile just doesn't render rather than breaking
+  the rest of the page.
+- 11 new backend tests (the computation itself, plus the live `/optimize/` response with two facilities at
+  different transport-risk levels). 4 new frontend tests (the tile's three states). Full backend suite: 404
+  passed. Full frontend suite: 85 passed. Verified live against the real database: a real 10-point gap between
+  Iqaluit/Inuvik and the rest of the network, screenshot in `ui-screenshots/scrum63-dashboard-equity-tile.png`.
+
+**Not done yet:** This only reports the gap, it doesn't feed equity back into the solver's own priority
+decisions - that would be a much bigger change to the optimization formulation, not something to do this close
+to the presentation. Aditi's dynamic data feature is unaffected (read-only addition, no schema change).
+
 ---
 
 <!-- Add new entries above this line, newest first is fine too, pick one order and stay

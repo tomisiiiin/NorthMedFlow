@@ -104,6 +104,20 @@ class FacilitySummary:
 
 
 @dataclass
+class EquityCoverage:
+    """SCRUM-63: how fully covered facilities with elevated transport risk are, compared to
+    low-risk facilities, using the same per-item coverage the rest of the plan already
+    reports. Not a new metric the solver optimizes for, just a different cut of its output,
+    so it can't change what gets shipped - it only reports on what already did."""
+    high_risk_coverage_pct: float | None  # average % of planned items fully covered, moderate/high risk facilities
+    low_risk_coverage_pct: float | None  # same, low risk facilities
+    gap_percentage_points: float | None  # low - high; positive = high-risk facilities are worse served
+    high_risk_facility_count: int
+    low_risk_facility_count: int
+    note: str | None = None  # set when there isn't enough data in both groups to compare
+
+
+@dataclass
 class ExplanationReport:
     explanations: list[Explanation]
     facility_summaries: list[FacilitySummary]
@@ -529,6 +543,53 @@ def _summarize_facility(facility, explanations, allocations, capacity_used, faci
         text += " Weather data is missing, so transport risk is unknown."
 
     return FacilitySummary(facility.facility, facility_name, text, facts)
+
+
+def _facility_coverage_rate(facility, allocations) -> float | None:
+    """Fraction of this facility's planned items with no expected shortage left after shipment.
+    None when nothing was planned here at all (e.g. the facility was excluded) - there is
+    nothing to measure coverage of, so it isn't counted as either fully or poorly covered."""
+    items = [a for a in allocations if a.facility == facility.facility]
+    if not items:
+        return None
+    covered = sum(1 for a in items if _is_zero(a.stockout_days_after))
+    return covered / len(items)
+
+
+def compute_equity_coverage(result: OptimizationResult, facilities: list[FacilityInput]) -> EquityCoverage:
+    """
+    SCRUM-63: compares coverage for facilities with elevated transport risk (moderate or
+    high) against facilities with low risk, so the team can see whether remote/high-risk
+    communities are being systematically under-served rather than just whether total demand
+    is met. Facilities with unknown risk, or with nothing planned to measure, are left out of
+    both groups rather than guessed into one.
+    """
+    high_rates, low_rates = [], []
+    for facility in facilities:
+        rate = _facility_coverage_rate(facility, result.allocations)
+        if rate is None:
+            continue
+        if facility.transport_risk_level in ("moderate", "high"):
+            high_rates.append(rate)
+        elif facility.transport_risk_level == "low":
+            low_rates.append(rate)
+
+    high_pct = 100 * sum(high_rates) / len(high_rates) if high_rates else None
+    low_pct = 100 * sum(low_rates) / len(low_rates) if low_rates else None
+    gap = (low_pct - high_pct) if high_pct is not None and low_pct is not None else None
+
+    note = None
+    if gap is None:
+        note = "Not enough facilities with a known, differing transport-risk level yet to compare."
+
+    return EquityCoverage(
+        high_risk_coverage_pct=high_pct,
+        low_risk_coverage_pct=low_pct,
+        gap_percentage_points=gap,
+        high_risk_facility_count=len(high_rates),
+        low_risk_facility_count=len(low_rates),
+        note=note,
+    )
 
 
 def _priority_key(allocation, supply, settings):

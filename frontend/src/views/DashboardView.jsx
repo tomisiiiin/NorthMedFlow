@@ -4,6 +4,7 @@ import {
   fetchSupplies,
   fetchInventory,
   fetchPriorities,
+  fetchShipmentPlan,
 } from '../api/client'
 import CanadaMap from '../components/map/CanadaMap'
 import GlobeMapModal from '../components/map/GlobeMapModal'
@@ -71,6 +72,48 @@ function headline(summaries) {
     return `No stockouts expected, but ${warning} ${warning === 1 ? 'community is' : 'communities are'} under a week of margin.`
   }
   return `All ${total} communities are covered until their next delivery.`
+}
+
+/** SCRUM-63: a tile comparing shipment coverage for high-transport-risk facilities against
+ * low-risk ones, so under-coverage of remote/high-risk communities shows up on the
+ * dashboard instead of only being visible item-by-item in the shipment plan. */
+function EquityCoverageTile({ equity }) {
+  if (!equity) return null
+
+  if (equity.gap_percentage_points === null) {
+    return (
+      <section
+        aria-label="Equity coverage"
+        className="rise-in rounded-lg border border-line bg-panel p-5 text-sm text-ink-soft"
+      >
+        Equity coverage: {equity.note}
+      </section>
+    )
+  }
+
+  const gap = equity.gap_percentage_points
+  const worseOff = gap > 0.5
+  const betterOff = gap < -0.5
+
+  return (
+    <section aria-label="Equity coverage" className="rise-in rounded-lg border border-line bg-panel p-5">
+      <p className="text-sm text-ink-soft">High-risk vs low-risk facility coverage</p>
+      <div className="mt-2 flex items-baseline gap-3">
+        <span className={`figures text-2xl font-semibold ${worseOff ? 'text-critical' : 'text-ink'}`}>
+          {Math.abs(gap).toFixed(0)} pts
+        </span>
+        <span className="text-sm text-ink-soft">
+          {worseOff && 'high-risk facilities are less fully covered'}
+          {betterOff && 'high-risk facilities are covered as well or better'}
+          {!worseOff && !betterOff && 'no meaningful coverage gap'}
+        </span>
+      </div>
+      <p className="mt-2 text-xs text-ink-soft">
+        High-risk facilities: {equity.high_risk_coverage_pct.toFixed(0)}% fully covered ({equity.high_risk_facility_count}).{' '}
+        Low-risk facilities: {equity.low_risk_coverage_pct.toFixed(0)}% fully covered ({equity.low_risk_facility_count}).
+      </p>
+    </section>
+  )
 }
 
 function StatusOverview({ summaries, itemCounts, totals }) {
@@ -330,6 +373,7 @@ function DashboardView() {
     supplies: [],
     inventory: [],
     priorities: [],
+    equityCoverage: null,
   })
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -353,9 +397,12 @@ function DashboardView() {
       fetchSupplies(),
       fetchInventory(),
       fetchPriorities(),
+      // The equity tile is a nice-to-have on top of the core dashboard data, so a slow or
+      // failed shipment-plan solve degrades to "tile not shown" rather than the whole page.
+      fetchShipmentPlan().then((plan) => plan.equity_coverage).catch(() => null),
     ])
-      .then(([communities, supplies, inventory, priorities]) => {
-        setData({ communities, supplies, inventory, priorities })
+      .then(([communities, supplies, inventory, priorities, equityCoverage]) => {
+        setData({ communities, supplies, inventory, priorities, equityCoverage })
         setUpdatedAt(new Date())
         setError(null)
       })
@@ -481,6 +528,8 @@ function DashboardView() {
           { label: 'Inventory records', value: data.inventory.length },
         ]}
       />
+
+      <EquityCoverageTile equity={data.equityCoverage} />
 
       {topPriority && <ShipFirstCallout item={topPriority} />}
 
