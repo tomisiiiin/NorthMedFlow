@@ -1053,6 +1053,43 @@ paths, nothing existing was changed in shape).
 decisions - that would be a much bigger change to the optimization formulation, not something to do this close
 to the presentation. Aditi's dynamic data feature is unaffected (read-only addition, no schema change).
 
+## 2026-11-26 - SCRUM-64: printable shipment plan report export
+
+**Who:** Tomisin
+
+**Done:**
+- Added `frontend/src/components/ShipmentReport.jsx`: a printable version of a shipment plan, grouped by
+  facility, with every reason and caveat spelled out in full (not collapsed behind a click, unlike the normal
+  on screen view), plus an excluded-items section. Pure formatting of data the explanation generator already
+  returns, no new backend logic at all.
+- Added `frontend/src/lib/usePrinting.js`: a small hook that's true only while the browser's print dialog is
+  actually open (listens for `beforeprint`/`afterprint`), so a page can swap its normal interactive view for
+  the printable report only at that moment, instead of always keeping a second hidden copy of the same content
+  in the DOM. Works for the browser's own Ctrl+P as well as a "Print report" button, not just the button.
+  Hid the app's own nav header during print too (`print:hidden` in `Layout.jsx`).
+  - This design choice came out of a real snag: the first version kept both the report and the normal view
+    always mounted (one hidden with CSS), which looked right on screen but meant every existing test querying
+    page text found the same text twice and failed. Switching to only mounting the report while printing is
+    actually the better design anyway (no duplicate accessible content sitting in the page at rest), not just
+    a workaround.
+- Wired a "Print report" button into both the Shipment Plan page (reports the regular plan) and the What-If
+  page (reports the simulated plan for whatever scenario was just run), reusing the same component for both,
+  as the ticket asked.
+- Updated the severe weather What-If scenario's description to name the real failure mode it's modeling
+  (an ice road failure or blocked sealift forcing an emergency airlift, per the sources already in
+  `docs/disruption-scenarios.md`) instead of a generic weather description.
+- Minor drive by cleanup: removed a stray leftover comment in `ShipmentView.jsx` that claimed facility sorting
+  was "disabled for verification" when the sort was in fact active and correct; just a confusing old comment,
+  not a real bug.
+- 6 new frontend tests for the report component and the print behavior on both pages. Full frontend suite: 93
+  passed. Full backend suite unaffected (no backend changes this ticket): 404 passed. Verified live: the real
+  severe weather scenario copy renders correctly, and both the Shipment Plan and What-If reports render with
+  full reasons expanded, screenshots in `ui-screenshots/scrum64-shipment-report.png` and
+  `ui-screenshots/scrum64-whatif-report.png`.
+
+**Not done yet:** No PDF generation library, "print" relies on the browser's own print to PDF, which is enough
+for this use case and keeps the backend untouched. Aditi's dynamic data feature is unaffected.
+
 ---
 
 <!-- Add new entries above this line, newest first is fine too, pick one order and stay

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { fetchShipmentPlan } from '../api/client'
 import AnimatedNumber from '../components/AnimatedNumber'
 import PageHeader from '../components/PageHeader'
+import ShipmentReport from '../components/ShipmentReport'
 import { ACTIONABLE_STATUSES, factorLabel, shipmentStatusMeta } from '../lib/shipmentStatus'
+import { usePrinting } from '../lib/usePrinting'
 
 function ShipmentStatusPill({ status }) {
   const meta = shipmentStatusMeta(status)
@@ -220,6 +222,7 @@ function ShipmentView() {
   const [error, setError] = useState(null)
   const [generatedAt, setGeneratedAt] = useState(null)
   const [filter, setFilter] = useState('action')
+  const printing = usePrinting()
 
   const load = useCallback(() => {
     return fetchShipmentPlan()
@@ -307,11 +310,6 @@ function ShipmentView() {
     // them in - otherwise a facility full of low priority (e.g. #23) can sit
     // above one holding the single most urgent item in the plan (e.g. #7).
     .sort((a, b) => bestRank(a.items) - bestRank(b.items))
-    // Facilities are shown in the same most-urgent-first order as the priority
-    // numbers inside them, not whatever order the backend happened to list
-    // them in - otherwise a facility full of low priority (e.g. #23) can sit
-    // above one holding the single most urgent item in the plan (e.g. #7).
-    // sort disabled for verification
 
   return (
     <div className="space-y-6">
@@ -324,100 +322,124 @@ function ShipmentView() {
             Generated {generatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>
         )}
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={refreshing}
-          className="inline-flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-1.5 text-sm font-medium transition-colors hover:border-ink-faint disabled:opacity-60"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
-            aria-hidden="true"
-          >
-            <path
-              d="M13.5 8a5.5 5.5 0 1 1-1.6-3.87M13.5 2.5v3.2h-3.2"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          {refreshing ? 'Recalculating…' : 'Recalculate'}
-        </button>
+        {!printing && (
+          <>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-1.5 text-sm font-medium transition-colors hover:border-ink-faint"
+            >
+              Print report
+            </button>
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-1.5 text-sm font-medium transition-colors hover:border-ink-faint disabled:opacity-60"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              >
+                <path
+                  d="M13.5 8a5.5 5.5 0 1 1-1.6-3.87M13.5 2.5v3.2h-3.2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              {refreshing ? 'Recalculating…' : 'Recalculate'}
+            </button>
+          </>
+        )}
       </PageHeader>
 
-      {explanations.length === 0 ? (
-        <p className="rounded-lg border border-line bg-panel p-5 text-ink-soft">
-          No inventory records are available yet, so there is nothing to plan.
-        </p>
-      ) : (
+      {printing && (
+        <ShipmentReport
+          title="Shipment Plan"
+          subtitle="What should ship this week and why, built from live forecasts, stock, the risk model and weather."
+          explanations={explanations}
+          facilitySummaries={facilitySummaries}
+        />
+      )}
+
+      {!printing && (
         <>
-          <section
-            aria-label="Plan overview"
-            className="rise-in rounded-lg border border-line bg-panel p-5 sm:p-6"
-          >
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Stat label="Facilities" value={facilitySummaries.length} />
-              <Stat label="Items shipping" value={shippingCount} />
-              <Stat label="Need attention" value={attentionCount} accent="var(--color-critical)" />
-              <Stat label="Safety-stock top-ups" value={counts.top_up ?? 0} />
-            </div>
-          </section>
-
-          <div className="rise-in space-y-1.5" style={{ animationDelay: '100ms' }}>
-            <div className="flex flex-wrap items-center gap-2">
-              <FilterToggle active={filter === 'action'} onClick={() => setFilter('action')}>
-                Needs action <span className="figures opacity-70">{actionableCount}</span>
-              </FilterToggle>
-              <FilterToggle active={filter === 'all'} onClick={() => setFilter('all')}>
-                Show all <span className="figures opacity-70">{explanations.length}</span>
-              </FilterToggle>
-            </div>
-            <p className="text-xs text-ink-soft">
-              Priority numbers rank the whole plan together, most urgent first. Two items at the same
-              facility can be far apart in number if other facilities have more urgent needs in between.
-            </p>
-          </div>
-
-          {filter === 'action' && actionableCount === 0 ? (
+          {explanations.length === 0 ? (
             <p className="rounded-lg border border-line bg-panel p-5 text-ink-soft">
-              Nothing needs action this cycle. Stock already covers every facility until the next delivery.
+              No inventory records are available yet, so there is nothing to plan.
             </p>
           ) : (
-            <div className="space-y-4">
-              {facilityGroups.map((group, index) => (
-                <FacilitySection
-                  key={group.summary.facility_id}
-                  summary={group.summary}
-                  explanations={group.items}
-                  delay={160 + index * 60}
-                  rankIndex={rankIndex}
-                />
-              ))}
-            </div>
-          )}
+            <>
+              <section
+                aria-label="Plan overview"
+                className="rise-in rounded-lg border border-line bg-panel p-5 sm:p-6"
+              >
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  <Stat label="Facilities" value={facilitySummaries.length} />
+                  <Stat label="Items shipping" value={shippingCount} />
+                  <Stat label="Need attention" value={attentionCount} accent="var(--color-critical)" />
+                  <Stat label="Safety-stock top-ups" value={counts.top_up ?? 0} />
+                </div>
+              </section>
 
-          {excludedItems.length > 0 && (
-            <section
-              aria-label="Excluded from the plan"
-              className="rise-in rounded-lg border border-line bg-panel p-5 sm:p-6"
-            >
-              <h2 className="text-lg font-semibold">Left out of this plan</h2>
-              <p className="mt-1 text-sm text-ink-soft">These need data before they can be planned.</p>
-              <ul className="mt-3 space-y-2">
-                {excludedItems.map((e) => (
-                  <li
-                    key={`${e.facility_id}-${e.product_id ?? 'facility'}`}
-                    className="flex flex-wrap items-center gap-2 rounded-md bg-paper px-3 py-2 text-sm"
-                  >
-                    <ShipmentStatusPill status="excluded" />
-                    <span>{e.recommendation}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+              <div className="rise-in space-y-1.5" style={{ animationDelay: '100ms' }}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <FilterToggle active={filter === 'action'} onClick={() => setFilter('action')}>
+                    Needs action <span className="figures opacity-70">{actionableCount}</span>
+                  </FilterToggle>
+                  <FilterToggle active={filter === 'all'} onClick={() => setFilter('all')}>
+                    Show all <span className="figures opacity-70">{explanations.length}</span>
+                  </FilterToggle>
+                </div>
+                <p className="text-xs text-ink-soft">
+                  Priority numbers rank the whole plan together, most urgent first. Two items at the same
+                  facility can be far apart in number if other facilities have more urgent needs in between.
+                </p>
+              </div>
+
+              {filter === 'action' && actionableCount === 0 ? (
+                <p className="rounded-lg border border-line bg-panel p-5 text-ink-soft">
+                  Nothing needs action this cycle. Stock already covers every facility until the next delivery.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {facilityGroups.map((group, index) => (
+                    <FacilitySection
+                      key={group.summary.facility_id}
+                      summary={group.summary}
+                      explanations={group.items}
+                      delay={160 + index * 60}
+                      rankIndex={rankIndex}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {excludedItems.length > 0 && (
+                <section
+                  aria-label="Excluded from the plan"
+                  className="rise-in rounded-lg border border-line bg-panel p-5 sm:p-6"
+                >
+                  <h2 className="text-lg font-semibold">Left out of this plan</h2>
+                  <p className="mt-1 text-sm text-ink-soft">These need data before they can be planned.</p>
+                  <ul className="mt-3 space-y-2">
+                    {excludedItems.map((e) => (
+                      <li
+                        key={`${e.facility_id}-${e.product_id ?? 'facility'}`}
+                        className="flex flex-wrap items-center gap-2 rounded-md bg-paper px-3 py-2 text-sm"
+                      >
+                        <ShipmentStatusPill status="excluded" />
+                        <span>{e.recommendation}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>
           )}
         </>
       )}
