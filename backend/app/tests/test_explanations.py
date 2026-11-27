@@ -17,6 +17,7 @@ from optimization.explanations import (
     STATUS_PARTIAL,
     STATUS_TOP_UP,
     STATUS_URGENT,
+    compute_equity_coverage,
     explain_allocation,
     explain_excluded,
     explain_plan,
@@ -518,3 +519,95 @@ class TestMissingInputs:
 
         first = report.explanations[0]
         assert first.recommendation.startswith("Ship 27 bags of IV fluid bags (1 L) to Iqaluit Health Centre")
+
+
+class TestEquityCoverage:
+    """SCRUM-63: the dashboard's equity metric, computed from the plan the solver already produced."""
+
+    def test_a_worse_served_high_risk_facility_shows_a_positive_gap(self):
+        """One high-risk facility can't fully cover its need, one low-risk facility can -
+        the gap must say so, with the high-risk side's coverage lower than the low-risk side's."""
+        facilities = [
+            FacilityInput("North", capacity_kg=1, lead_time_days=3, transport_risk_level="high"),
+            FacilityInput("South", capacity_kg=1000, lead_time_days=3, transport_risk_level="low"),
+        ]
+        supplies = [
+            SupplyInput("North", "Gauze", "vital", daily_demand=5, stock_on_hand=0, unit_weight_kg=1),
+            SupplyInput("South", "Gauze", "vital", daily_demand=5, stock_on_hand=0, unit_weight_kg=1),
+        ]
+        result = optimize_shipments(facilities, supplies)
+
+        equity = compute_equity_coverage(result, facilities)
+
+        assert equity.low_risk_coverage_pct == 100.0
+        assert equity.high_risk_coverage_pct < equity.low_risk_coverage_pct
+        assert equity.gap_percentage_points == pytest.approx(
+            equity.low_risk_coverage_pct - equity.high_risk_coverage_pct
+        )
+        assert equity.gap_percentage_points > 0
+        assert equity.high_risk_facility_count == 1
+        assert equity.low_risk_facility_count == 1
+        assert equity.note is None
+
+    def test_equally_served_facilities_show_no_gap(self):
+        facilities = [
+            FacilityInput("North", capacity_kg=1000, lead_time_days=3, transport_risk_level="high"),
+            FacilityInput("South", capacity_kg=1000, lead_time_days=3, transport_risk_level="low"),
+        ]
+        supplies = [
+            SupplyInput("North", "Gauze", "vital", daily_demand=5, stock_on_hand=0, unit_weight_kg=1),
+            SupplyInput("South", "Gauze", "vital", daily_demand=5, stock_on_hand=0, unit_weight_kg=1),
+        ]
+        result = optimize_shipments(facilities, supplies)
+
+        equity = compute_equity_coverage(result, facilities)
+
+        assert equity.high_risk_coverage_pct == equity.low_risk_coverage_pct == 100.0
+        assert equity.gap_percentage_points == 0.0
+
+    def test_unknown_risk_facility_is_excluded_from_both_groups(self):
+        facilities = [
+            FacilityInput("North", capacity_kg=1000, lead_time_days=3, transport_risk_level="unknown"),
+            FacilityInput("South", capacity_kg=1000, lead_time_days=3, transport_risk_level="low"),
+        ]
+        supplies = [
+            SupplyInput("North", "Gauze", "vital", daily_demand=5, stock_on_hand=0, unit_weight_kg=1),
+            SupplyInput("South", "Gauze", "vital", daily_demand=5, stock_on_hand=0, unit_weight_kg=1),
+        ]
+        result = optimize_shipments(facilities, supplies)
+
+        equity = compute_equity_coverage(result, facilities)
+
+        assert equity.high_risk_facility_count == 0
+        assert equity.low_risk_facility_count == 1
+        assert equity.high_risk_coverage_pct is None
+        assert equity.gap_percentage_points is None
+        assert "Not enough facilities" in equity.note
+
+    def test_facility_with_nothing_planned_is_not_counted(self):
+        """A facility with no capacity has nothing allocated to it at all - there's nothing to
+        measure coverage of, so it must not be silently counted as 0% or 100% covered."""
+        facilities = [
+            FacilityInput("North", capacity_kg=None, lead_time_days=3, transport_risk_level="high"),
+            FacilityInput("South", capacity_kg=1000, lead_time_days=3, transport_risk_level="low"),
+        ]
+        supplies = [
+            SupplyInput("South", "Gauze", "vital", daily_demand=5, stock_on_hand=0, unit_weight_kg=1),
+        ]
+        result = optimize_shipments(facilities, supplies)
+
+        equity = compute_equity_coverage(result, facilities)
+
+        assert equity.high_risk_facility_count == 0
+        assert equity.low_risk_facility_count == 1
+
+    def test_both_groups_empty_gives_a_note_and_no_numbers(self):
+        equity = compute_equity_coverage(
+            optimize_shipments([FacilityInput("North", capacity_kg=1000, lead_time_days=3)], []),
+            [FacilityInput("North", capacity_kg=1000, lead_time_days=3)],
+        )
+
+        assert equity.high_risk_coverage_pct is None
+        assert equity.low_risk_coverage_pct is None
+        assert equity.gap_percentage_points is None
+        assert equity.note is not None

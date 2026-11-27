@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Facility, MedicalProduct
 from app.schemas import OptimizeRequest, OptimizeResponse, WhatIfRequest, WhatIfResponse
-from optimization.explanations import explain_plan
+from optimization.explanations import compute_equity_coverage, explain_plan
 from optimization.inputs import build_optimizer_inputs
 from optimization.solver import OptimizationInputError, SolverSettings, optimize_shipments
 from optimization.whatif import Disruption, WhatIfInputError, apply_disruptions
@@ -46,7 +46,8 @@ def _explanation_to_dict(explanation):
     }
 
 
-def _optimize_response(result, input_notes, report) -> dict:
+def _optimize_response(result, input_notes, report, facilities) -> dict:
+    equity = compute_equity_coverage(result, facilities)
     return {
         "status": result.status,
         "allocations": [
@@ -82,6 +83,14 @@ def _optimize_response(result, input_notes, report) -> dict:
             }
             for summary in report.facility_summaries
         ],
+        "equity_coverage": {
+            "high_risk_coverage_pct": equity.high_risk_coverage_pct,
+            "low_risk_coverage_pct": equity.low_risk_coverage_pct,
+            "gap_percentage_points": equity.gap_percentage_points,
+            "high_risk_facility_count": equity.high_risk_facility_count,
+            "low_risk_facility_count": equity.low_risk_facility_count,
+            "note": equity.note,
+        },
     }
 
 
@@ -106,7 +115,7 @@ def optimize(
         facility_names=facility_names, product_names=product_names, units=units,
     )
 
-    return _optimize_response(result, input_notes, report)
+    return _optimize_response(result, input_notes, report, facilities)
 
 
 @router.post("/what-if", response_model=WhatIfResponse)
@@ -146,7 +155,7 @@ def what_if(
     )
 
     return {
-        "baseline": _optimize_response(baseline_result, input_notes, baseline_report),
-        "simulated": _optimize_response(simulated_result, input_notes, simulated_report),
+        "baseline": _optimize_response(baseline_result, input_notes, baseline_report, facilities),
+        "simulated": _optimize_response(simulated_result, input_notes, simulated_report, disrupted_facilities),
         "disruptions_applied": data.disruptions,
     }

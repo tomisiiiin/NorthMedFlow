@@ -240,6 +240,15 @@ class FacilitySummaryResponse(BaseModel):
     facts: dict
 
 
+class EquityCoverageResponse(BaseModel):
+    high_risk_coverage_pct: float | None
+    low_risk_coverage_pct: float | None
+    gap_percentage_points: float | None
+    high_risk_facility_count: int
+    low_risk_facility_count: int
+    note: str | None
+
+
 class OptimizeResponse(BaseModel):
     status: str
     allocations: list[AllocationResponse]
@@ -248,6 +257,7 @@ class OptimizeResponse(BaseModel):
     notes: list[str]
     explanations: list[ExplanationResponse]
     facility_summaries: list[FacilitySummaryResponse]
+    equity_coverage: EquityCoverageResponse
 
 
 class DisruptionRequest(BaseModel):

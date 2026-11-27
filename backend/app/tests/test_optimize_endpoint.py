@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.database import get_db
 from app.main import app
-from app.models import Facility, Inventory, MedicalProduct, Shipment, ShipmentItem, UsageRecord
+from app.models import Facility, Inventory, MedicalProduct, Shipment, ShipmentItem, UsageRecord, WeatherObservation
 from risk.predictor import reset_classifier_cache
 
 
@@ -308,3 +308,63 @@ class TestIllnessCategoryWeighting:
 
         assert all(a["product_id"] != str(product.id) for a in body["allocations"])
         assert any("no usage history, excluded" in note for note in body["notes"])
+
+
+class TestEquityCoverage:
+    """SCRUM-63: equity_coverage is wired all the way from the database to /optimize/."""
+
+    def _seed_facility_with_weather(self, db_session, community, capacity_kg, weather_overrides):
+        facility = Facility(
+            name=f"{community} Health Centre", community=community, province_territory="Nunavut",
+            weekly_shipment_capacity_kg=capacity_kg,
+        )
+        product = MedicalProduct(name="Gauze", category="Wound Care", criticality="essential",
+                                  unit="pack", unit_weight_kg=1.0)
+        db_session.add_all([facility, product])
+        db_session.flush()
+        db_session.add(Inventory(facility_id=facility.id, product_id=product.id, quantity_on_hand=0))
+        start = date(2026, 1, 1)
+        db_session.add_all([
+            UsageRecord(facility_id=facility.id, product_id=product.id,
+                        usage_date=start + timedelta(days=i), quantity_used=5)
+            for i in range(20)
+        ])
+        db_session.add(WeatherObservation(
+            location=community, observed_at=datetime(2026, 1, 10, tzinfo=timezone.utc), source="ECCC",
+            **weather_overrides,
+        ))
+        db_session.commit()
+        return facility
+
+    def test_equity_coverage_is_present_and_compares_risk_levels(self, db_session, client):
+        # Extreme cold and heavy precipitation together push Iqaluit to "high" risk.
+        self._seed_facility_with_weather(
+            db_session, "Iqaluit", capacity_kg=1.0,
+            weather_overrides={"temperature_c": -35.0, "precipitation_mm": 15.0, "wind_speed_kmh": 10.0},
+        )
+        # Mild weather keeps Churchill at "low" risk, with ample capacity to fully cover it.
+        self._seed_facility_with_weather(
+            db_session, "Churchill", capacity_kg=1000.0,
+            weather_overrides={"temperature_c": -10.0, "precipitation_mm": 1.0, "wind_speed_kmh": 20.0},
+        )
+
+        body = client.post("/optimize/", json={}).json()
+
+        equity = body["equity_coverage"]
+        assert equity["low_risk_coverage_pct"] == 100.0
+        assert equity["high_risk_coverage_pct"] < equity["low_risk_coverage_pct"]
+        assert equity["gap_percentage_points"] == pytest.approx(
+            equity["low_risk_coverage_pct"] - equity["high_risk_coverage_pct"]
+        )
+        assert equity["high_risk_facility_count"] == 1
+        assert equity["low_risk_facility_count"] == 1
+        assert equity["note"] is None
+
+    def test_equity_coverage_notes_insufficient_data_with_one_facility(self, db_session, client):
+        seed_scenario(db_session)
+
+        body = client.post("/optimize/", json={}).json()
+
+        equity = body["equity_coverage"]
+        assert equity["gap_percentage_points"] is None
+        assert equity["note"] is not None
