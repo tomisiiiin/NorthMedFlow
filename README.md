@@ -11,9 +11,11 @@ ENGI 9837 Capstone, Fall 2026 - Tomisin & Aditi.
 
 ```
 NorthMedFlow/
-  backend/    FastAPI + ML (Python) - shared
-  frontend/   React app - Tomisin
-  docs/       build log + learning notes (see below)
+  backend/    FastAPI + ML + optimization (Python) - shared
+  frontend/   React app - mostly Tomisin; Aditi built the first Dashboard and Risk View,
+              the Canada map and shared status colours, and the data-freshness indicator
+  supabase/   database schema and migrations - started by Aditi, extended by both
+  docs/       build log, testing, evaluation and design docs (see below)
 ```
 
 ## Branching convention
@@ -46,3 +48,12 @@ See `backend/README.md` and `frontend/README.md` for how to run each half.
   a running log of test coverage per week.
 - `docs/git-workflow.md` - step-by-step: cloning, branching, committing, pushing, PRs, pulling
   each other's changes, and resolving conflicts.
+- `docs/optimization-formulation.md` - the shipment optimization model: inputs, staged objective,
+  constraints and the decisions behind them (Aditi).
+- `docs/policy-evaluation.md` - the simulation comparing the full system with naive, V1 and
+  classical baselines, sensitivity analysis, and the ML model evaluations (Aditi).
+- `docs/integration-testing.md` - full-system integration tests and the defects found and fixed
+  (both).
+- `docs/dynamic-data.md` - how the data moves forward one day at a time (Aditi).
+- `docs/e2e-testing.md` - manual end-to-end verification of the V1 flow (Tomisin).
+- `docs/disruption-scenarios.md` - how the what-if disruption scenarios were chosen (Tomisin).
