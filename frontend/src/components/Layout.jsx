@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { clearToken } from '../api/client'
+import DataClock from './DataClock'
 
 const THEME_KEY = 'northmedflow_theme'
 
@@ -107,6 +108,8 @@ function Layout() {
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            <DataClock />
+
             <span
               className="hidden items-center gap-1.5 rounded-full border border-white/20 px-2.5 py-1 text-xs font-medium text-[#a9bccb] sm:inline-flex"
               title="This demo runs on synthetic facility names, capacities and product weights, not real operational data. See each record's *_is_synthetic flag for which values those are."

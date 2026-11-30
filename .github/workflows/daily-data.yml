@@ -1,0 +1,39 @@
+name: Daily data
+
+# Dynamic data: every morning, move the database forward to today - real Environment
+# Canada weather, simulated usage and stock, shipment arrivals, and (on Mondays) the
+# optimizer's next shipment. See backend/live_data/daily.py and docs/dynamic-data.md.
+#
+# Needs one repository secret: DATABASE_URL (the same value as in the project .env).
+# Settings -> Secrets and variables -> Actions -> New repository secret.
+# Can also be run by hand from the Actions tab ("Run workflow").
+
+on:
+  schedule:
+    - cron: "0 12 * * *" # 12:00 UTC every day (about 8:30 in Newfoundland, 7:00 in Iqaluit)
+  workflow_dispatch:
+
+concurrency:
+  group: daily-data # never two runs writing to the database at once
+  cancel-in-progress: false
+
+jobs:
+  advance:
+    name: Advance the data to today
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+
+      - name: Advance to today
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m scripts.advance_days
