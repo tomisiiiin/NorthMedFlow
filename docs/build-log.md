@@ -1117,6 +1117,28 @@ once (usage for 2025, one stock snapshot, weather to end of 2025), so every page
 Tomisin's go-ahead first, since it writes to the shared database. Then add the `DATABASE_URL` secret for the daily job.
 
 ---
+## 2026-11-30 - Dynamic data: only one update at a time
+
+**Who:** Aditi (found by Tomisin)
+
+**Context:** during the first catch-up (running from a terminal) Tomisin triggered the scheduled GitHub Action twice
+and the website's Update button. Nothing stopped two updates writing at once - the Action's `concurrency` group only
+covers Actions, not the script or the button. Both Action runs failed with a unique-constraint error.
+
+**Done:**
+- Checked the database first: every 2026 day has exactly 100 usage rows and none is missing, no duplicate weather, no
+  facility got two shipments on one day, no negative stock. The second writer was rejected by
+  `usage_records_facility_product_date_unique` and, because each day is one transaction, rolled back completely.
+- Added `update_lock` (`live_data/daily.py`): a Postgres advisory lock on a dedicated connection around every catch-up,
+  plus a thread lock within one server. A second update now stops cleanly: 409 + "already running" on the website,
+  "Skipped" (exit 0) in the script and scheduled job. Released automatically if the run crashes. Verified against
+  Supabase (session pooler, port 5432): a second update is refused while the lock is held, and the lock is free again
+  afterwards.
+- Tests: 6 backend (refusal writes nothing, released after a crash, website 409, script "Skipped", advisory lock taken
+  / released / refused via a stand-in Postgres connection), 1 frontend. A test also caught a bug in the new 409 path
+  (a local variable shadowing FastAPI's `status`). Backend 433 passed, frontend 99 passed.
+
+---
 
 <!-- Add new entries above this line, newest first is fine too, pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->

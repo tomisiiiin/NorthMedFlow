@@ -37,6 +37,15 @@ state always gives the same result, and a day is never simulated twice.
 
 All of them only add days that are missing, so they can be run any number of times.
 
+**Only one update runs at a time.** Whichever way an update is started, it first takes a database lock (a Postgres
+advisory lock, `live_data.daily.update_lock`). If another update already holds it, the second one stops straight away
+without writing anything: the website shows "A data update is already running", the script and the scheduled job
+print "Skipped" (the job ends as successful, not failed). The lock belongs to the running process's database
+connection, so a crashed run releases it automatically. This needs Supabase's session connection (port 5432, what
+`.env` uses); the transaction pooler (port 6543) can't hold this kind of lock. Before the lock existed, overlapping
+runs were already kept from double-writing a day by the one-row-per-item-per-day rule on `usage_records` and by each
+day being one transaction - the second run just crashed instead of stopping cleanly.
+
 **First run:** the data currently ends on 31 Dec 2025, so the first catch-up simulates every day from 1 Jan 2026 to
 today (roughly 30-60 minutes against Supabase; afterwards each day takes seconds). It first marks shipments still
 "planned" or "in transit" from 2025 as cancelled - delivering a year of leftover synthetic shipments on the first

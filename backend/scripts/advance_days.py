@@ -20,7 +20,7 @@ import time
 from datetime import date, timedelta
 
 from app.database import SessionLocal
-from live_data.daily import advance_until, latest_usage_date
+from live_data.daily import UpdateInProgress, advance_until, latest_usage_date
 from live_data.weather import fetch_real_weather
 
 
@@ -57,7 +57,12 @@ def main():
                 line += f", planned {summary.shipments_planned} shipments ({summary.units_planned} units)"
             print(line + f"  [{time.time() - started:.0f}s]")
 
-        summaries = advance_until(db, args.until, weather, on_day=report)
+        try:
+            summaries = advance_until(db, args.until, weather, on_day=report)
+        except UpdateInProgress as error:
+            # Not a failure: another run is already bringing the data up to date.
+            print(f"Skipped: {error}")
+            return
         print(f"Done: {len(summaries)} day(s) added; data now covers up to {latest_usage_date(db)}.")
     finally:
         db.close()
