@@ -247,7 +247,10 @@ function ShipmentView() {
     return <ShipmentSkeleton />
   }
 
-  if (error) {
+  // Full-page error only when there is no plan to show at all. If a Recalculate fails, the
+  // plan already on screen stays and a banner explains the failure (defect D7 - before, a
+  // failed refresh replaced the whole page and the coordinator lost the plan they were reading).
+  if (error && !plan) {
     return (
       <div className="rounded-lg border-l-4 border-critical bg-critical-tint p-4">
         <p className="font-medium text-critical">Failed to generate the shipment plan: {error}</p>
@@ -356,6 +359,19 @@ function ShipmentView() {
           </>
         )}
       </PageHeader>
+
+      {error && plan && !printing && (
+        <div role="alert" className="mb-4 rounded-lg border-l-4 border-critical bg-critical-tint p-4">
+          <p className="font-medium text-critical">Couldn&apos;t recalculate the plan: {error}</p>
+          <p className="mt-1 text-sm text-ink-soft">
+            Still showing the plan from{' '}
+            {generatedAt
+              ? generatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              : 'earlier'}
+            . Check that the backend is running, then press Recalculate again.
+          </p>
+        </div>
+      )}
 
       {printing && (
         <ShipmentReport

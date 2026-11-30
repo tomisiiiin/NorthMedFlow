@@ -202,9 +202,9 @@ class TestForecastFlowsIntoTheOptimizer:
         plan = optimize(client)
 
         assert client.post("/ml/forecast", json=ids(facility, stopped)).json()["predicted_daily_usage"] == 0
-        excluded = next(e for e in plan["explanations"] if e["product_id"] == str(stopped.id))
-        assert excluded["status"] == "excluded"
-        assert "no use is forecast" in excluded["recommendation"]
+        stopped_item = next(e for e in plan["explanations"] if e["product_id"] == str(stopped.id))
+        assert stopped_item["status"] == "not_needed"  # D8: nothing missing, so not "excluded" (needs data)
+        assert "no use is forecast" in stopped_item["recommendation"]
 
     def test_item_with_no_usage_history_is_left_out_with_a_note(self, client, db_session):
         facility, product = add_facility(db_session), add_product(db_session)
