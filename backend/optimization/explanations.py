@@ -139,11 +139,36 @@ def format_percent(probability) -> str:
     return f"{int(round(probability * 100))}%"
 
 
+def _plural(unit: str) -> str:
+    """box -> boxes, pack -> packs, battery -> batteries; already-plural units are left alone."""
+    if unit.endswith("s") and not unit.endswith(("ss", "us")):
+        return unit
+    if unit.endswith(("x", "ch", "sh", "ss", "z")):
+        return unit + "es"
+    if unit.endswith("y") and len(unit) > 1 and unit[-2] not in "aeiou":
+        return unit[:-1] + "ies"
+    return unit + "s"
+
+
+def _singular(unit: str) -> str:
+    """boxes -> box, packs -> pack, batteries -> battery; already-singular units are left alone."""
+    if unit.endswith("ies") and len(unit) > 3:
+        return unit[:-3] + "y"
+    if unit.endswith(("xes", "ches", "shes", "sses", "zes")):
+        return unit[:-2]
+    if unit.endswith("s") and not unit.endswith(("ss", "us")):
+        return unit[:-1]
+    return unit
+
+
 def _quantity(amount, unit) -> str:
+    """
+    "1 box", "104 packs" (defect D9: units are stored singular - box, pack, bottle - so
+    recommendations used to read "Ship 104 pack of ..." / "Ship 30 bottle of ...").
+    """
+    text = format_number(amount)
     unit = unit or "units"
-    if format_number(amount) == "1" and unit == "units":
-        unit = "unit"
-    return f"{format_number(amount)} {unit}"
+    return f"{text} {_singular(unit) if text == '1' else _plural(unit)}"
 
 
 def _days(amount) -> str:
@@ -496,8 +521,12 @@ def explain_excluded(item: dict, facility_name: str | None = None, product_name:
     product_name = product_name or item["product"]
     lowered = reason.lower()
     if "no forecast demand" in lowered:
+        # Defect D8: nothing is missing here - the item simply isn't being used - so it is "not needed",
+        # not "excluded" (the Shipment View lists excluded items as needing data before they can be planned).
         recommendation = f"No shipment of {product_name} to {facility_name}: no use is forecast, so none is needed."
-    elif "no stock count" in lowered:
+        return Explanation(item["facility"], item["product"], facility_name, product_name, STATUS_NOT_NEEDED,
+                           recommendation, [], [reason])
+    if "no stock count" in lowered:
         recommendation = (f"No recommendation for {product_name} at {facility_name}: no stock count is recorded, "
                           f"so the need can't be worked out. Record a stock count to include it.")
     else:

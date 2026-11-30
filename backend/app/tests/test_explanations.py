@@ -611,3 +611,67 @@ class TestEquityCoverage:
         assert equity.low_risk_coverage_pct is None
         assert equity.gap_percentage_points is None
         assert equity.note is not None
+
+
+class TestUnitWording:
+    """D9: units are stored singular (box, pack, bottle), so plurals have to be made, not assumed."""
+
+    @pytest.mark.parametrize("amount, unit, expected", [
+        (104, "pack", "104 packs"),
+        (30, "bottle", "30 bottles"),
+        (12, "box", "12 boxes"),
+        (2, "battery", "2 batteries"),
+        (5, "units", "5 units"),
+        (1, "box", "1 box"),
+        (1, "boxes", "1 box"),
+        (1, "units", "1 unit"),
+        (1, "batteries", "1 battery"),
+        (3, None, "3 units"),
+    ])
+    def test_amount_and_unit_agree(self, amount, unit, expected):
+        from optimization.explanations import _quantity
+
+        assert _quantity(amount, unit) == expected
+
+    def test_recommendation_uses_the_plural_of_a_stored_singular_unit(self):
+        report = run(SAMPLE_FACILITIES, SAMPLE_SUPPLIES, units={"IV Fluid Bags": "bag"})
+
+        first = report.explanations[0]
+        assert first.recommendation.startswith("Ship 27 bags of IV Fluid Bags")
+
+
+class TestNoForecastUseIsNotNeeded:
+    """D8: an item with no forecast use isn't missing data - it just isn't needed this cycle."""
+
+    def test_is_reported_as_not_needed_not_excluded(self):
+        explanation = explain_excluded(
+            {"facility": "Clinic", "product": "Gauze", "reason": "No forecast demand, so no shipment is needed."}
+        )
+
+        assert explanation.status == STATUS_NOT_NEEDED
+        assert explanation.rank is None
+        assert explanation.recommendation == "No shipment of Gauze to Clinic: no use is forecast, so none is needed."
+
+    def test_genuinely_missing_data_is_still_excluded(self):
+        missing_stock = explain_excluded(
+            {"facility": "Clinic", "product": "Gauze", "reason": "No stock count recorded; cannot plan without one."}
+        )
+        no_capacity = explain_excluded(
+            {"facility": "Clinic", "product": None, "reason": "No shipment capacity recorded for this facility."}
+        )
+
+        assert missing_stock.status == STATUS_EXCLUDED
+        assert no_capacity.status == STATUS_EXCLUDED
+
+    def test_plan_puts_no_demand_items_in_not_needed(self):
+        facilities = [FacilityInput("Clinic", capacity_kg=100, lead_time_days=3)]
+        supplies = [
+            SupplyInput("Clinic", "Gauze", "vital", daily_demand=2, stock_on_hand=5, unit_weight_kg=0.1),
+            SupplyInput("Clinic", "Old item", "essential", daily_demand=0, stock_on_hand=5, unit_weight_kg=0.1),
+        ]
+
+        report = run(facilities, supplies)
+        statuses = {e.product: e.status for e in report.explanations}
+
+        assert statuses["Old item"] == STATUS_NOT_NEEDED
+        assert STATUS_EXCLUDED not in statuses.values()

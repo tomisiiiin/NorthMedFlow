@@ -310,6 +310,37 @@ describe('ShipmentView', () => {
     expect(fetchShipmentPlan).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps the current plan on screen when a Recalculate fails (D7)', async () => {
+    const user = userEvent.setup()
+    fetchShipmentPlan.mockResolvedValueOnce(mockPlan()).mockRejectedValueOnce(new Error('Network error'))
+
+    render(<ShipmentView />)
+    await screen.findByText('Iqaluit Health Centre')
+    await user.click(screen.getByRole('button', { name: /Recalculate/ }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't recalculate the plan: Network error")
+    expect(screen.getByRole('alert')).toHaveTextContent('Still showing the plan from')
+    expect(screen.getByText(/Ship 47 boxes of N95 Respirators/)).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to generate the shipment plan/)).not.toBeInTheDocument()
+  })
+
+  it('clears the warning once a later Recalculate succeeds', async () => {
+    const user = userEvent.setup()
+    fetchShipmentPlan
+      .mockResolvedValueOnce(mockPlan())
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce(mockPlan())
+
+    render(<ShipmentView />)
+    await screen.findByText('Iqaluit Health Centre')
+    await user.click(screen.getByRole('button', { name: /Recalculate/ }))
+    await screen.findByRole('alert')
+    await user.click(screen.getByRole('button', { name: /Recalculate/ }))
+
+    await vi.waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(screen.getByText(/Ship 47 boxes of N95 Respirators/)).toBeInTheDocument()
+  })
+
   describe('printable report', () => {
     it('swaps the interactive view for the report while printing, and back after', async () => {
       fetchShipmentPlan.mockResolvedValue(mockPlan())

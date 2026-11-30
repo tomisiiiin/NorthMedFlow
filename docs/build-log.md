@@ -1140,5 +1140,28 @@ covers Actions, not the script or the button. Both Action runs failed with a uni
 
 ---
 
+## 2026-11-30 - Shipment View defects D7, D8, D9
+
+**Who:** Aditi
+
+**Done:**
+- **D7 (medium):** a failed **Recalculate** used to replace the whole Shipment View with an error, hiding the plan that
+  was on screen - risky in a demo if the backend is still warming up. Now the full-page error only appears when no plan
+  has loaded; otherwise the plan stays, with a banner saying the recalculation failed and which plan is shown.
+- **D8 (low):** items with no forecast use were listed under "Left out of this plan - these need data", although nothing
+  was missing. Fixed in the explanation generator: they now get the existing `not_needed` status, so that list only
+  holds items that genuinely need data.
+- **D9 (low):** units are stored singular (box, pack, bottle), so recommendations read "Ship 104 pack of ...". Amounts
+  and units now agree ("1 box", "104 packs").
+- Tests: 14 backend (unit wording, D8 status), 2 frontend (D7: keep the plan on a failed Recalculate, clear the warning
+  after a later success). Mutation-checked: with the D7 fix removed exactly those 2 fail. Backend 447 passed, frontend
+  101 passed.
+- Note for running tests: in Git Bash, Vitest intermittently failed 9 of 13 files with "Cannot read properties of
+  undefined (reading 'config')" - Git Bash handed Node a differently-cased drive letter (`c:` vs `C:`), so Vitest got
+  loaded twice. The code was fine; running from PowerShell / VS Code (or CI) is unaffected.
+
+---
+
+
 <!-- Add new entries above this line, newest first is fine too, pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->
