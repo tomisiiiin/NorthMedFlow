@@ -140,6 +140,28 @@ cadence with Thumeera, Jira board setup (Aditi), Jest/RTL scaffolding (Week 2).
 
 ---
 
+## 2026-09-25 to 09-26 - Week 2: Supabase schema and synthetic data pipeline
+
+**Who:** Aditi
+
+**Done:**
+- Set up the Supabase project and the first two migrations: `20260925160249_initial_schema.sql` with the eight
+  tables everything since builds on (facilities, medical_products, inventory, usage_records, shipments,
+  shipment_items, weather_observations, transport_conditions), and `20260925161403_seed_base_data.sql` seeding the
+  five facilities and the product list.
+- Synthetic data generators and Supabase loaders for the core data: `generate_usage_data.py` (a year of daily usage
+  for 5 facilities x 20 products, with seasonal, weekday, demand-spike and noise effects - the same demand model the
+  dynamic daily data still uses), `generate_inventory_data.py`, `generate_shipment_data.py`, and matching
+  `load_*_data.py` scripts.
+- Weather and transport pipeline: `generate_weather_data.py`, `generate_transport_data.py`,
+  `create_transport_ml_dataset.py`, their loaders and `clear_weather_data.py`. Weather was synthetic at this stage
+  (replaced with real ECCC observations in Week 8).
+- `test_data_pipeline.py`: 4 tests for the usage generator (date range, seasonal and weekday factors, generated
+  values).
+- PR #2 (`feat/database-setup`).
+
+---
+
 ## 2026-09-25 to 09-27 - Week 2: database setup reviewed, Supabase linked, frontend testing scaffolded
 
 **Who:** Tomisin
@@ -301,6 +323,20 @@ Aditi's own data (her own responsibility per-PR going forward, not this ticket).
 
 ---
 
+## 2026-10-16 to 10-17 - SCRUM-15/17/20: SQLAlchemy models and CRUD endpoints
+
+**Who:** Aditi
+
+**Done:**
+- Added SQLAlchemy and psycopg; `app/database.py` creates the engine and session from `DATABASE_URL` in `.env` and
+  provides the `get_db` dependency every router uses; `app/models` maps all eight tables to ORM models.
+- CRUD endpoints with pydantic request/response schemas for the four core resources - `/communities/`, `/supplies/`,
+  `/inventory/` and `/transport-conditions/` (create, list, get by id, update, delete) - registered in `app/main.py`.
+  These are the endpoints the Community, Inventory and Dashboard views read from.
+- PRs #5 (SCRUM-15) and #7 (SCRUM-20).
+
+---
+
 ## 2026-10-17 - Week 4: V1 prioritization scoring formula
 
 **Who:** Tomisin
@@ -337,6 +373,25 @@ Week 9 optimization engine, as originally scoped, V1 only produces a priority or
 (not blocking); React routing/layout + Community & Inventory views; component tests; Dashboard +
 placeholder Risk View; wiring prioritization output into the UI; the end-to-end manual test;
 Progress Report 1 draft (due Oct 23).
+
+## 2026-10-20 - SCRUM-25: CRUD endpoint tests and product criticality
+
+**Who:** Aditi
+
+**Done:**
+- `conftest.py`: the shared test setup every API test still uses - an in-memory SQLite database with the Postgres
+  functions the schema needs (`gen_random_uuid`, `now`), schema translation for `public`, and a `TestClient` with the
+  database dependency overridden.
+- 46 endpoint tests: `test_communities.py` (10), `test_supplies.py` (10), `test_inventory.py` (13),
+  `test_transport_conditions.py` (13) - success paths, 404s for missing records, invalid input, duplicates and
+  missing linked facilities.
+- Closed the gap `scoring.py` had flagged ("criticality doesn't exist anywhere in the schema"): added the VEN
+  criticality column to `medical_products` (`20261020040433_add_medical_product_criticality.sql`, all 20 products
+  classified vital / essential / non-essential) and to the ORM model, and extended `test_scoring.py` from 14 to 20
+  tests.
+- PR #10.
+
+---
 
 ## 2026-10-22 - Week 4: React routing/layout, Community & Inventory views wired to real endpoints
 
@@ -522,6 +577,38 @@ re-stating it, without disturbing the already-in-review ML work on that branch.
 
 ---
 
+## 2026-11-06 - SCRUM-28 follow-up: Dashboard redesign, Canada map, shared supply status
+
+**Who:** Aditi
+
+**Done:**
+- `lib/supplyStatus.js`: one traffic-light status (critical / at risk / stable / no data) from days of buffer,
+  adjusted by criticality, used by every page so the colours on the map, tables and Risk View always mean the same
+  thing; 8 tests.
+- `CanadaMap` (an SVG map of the five communities coloured by their worst supply status) on the Dashboard and the
+  Communities page, plus `StatusBadge`, `CoverageGauge` and `PageHeader` components and a layout and styling refresh.
+- Dashboard redesign: community roster, filter chips, a richer ship-first callout and coverage gauge bars.
+- Builds on the first SCRUM-28 version (31 Oct: `/priorities/` endpoint, Dashboard table, placeholder Risk View, with
+  `test_priorities.py` and Dashboard/Risk View component tests - see the Week 5 wrap entry).
+
+---
+
+## 2026-11-06 - SCRUM-33/34: ML environment and demand forecasting baselines
+
+**Who:** Aditi
+
+**Done:**
+- SCRUM-33: added pandas, scikit-learn and XGBoost; `test_ml_environment.py` checks the usage data loads and the
+  models train and return metrics; ML environment section in the backend README.
+- SCRUM-34: `forecasting/` (moving-average baseline and lag/rolling features, linear regression and XGBoost models,
+  MAE/RMSE and a chronological train/test split) and `scripts/evaluate_forecasting.py`. Evaluated on 100
+  facility-product series with an 80/20 chronological split and rolling one-day-ahead predictions:
+  Moving Average MAE 1.2457 / RMSE 1.9328, Linear Regression 1.3187 / 2.0853, XGBoost 1.3437 / 2.0890 - the simple
+  moving average was most accurate, so it became the production forecast. 7 tests in `test_forecasting.py`.
+- PRs #19 (SCRUM-33) and #18 (SCRUM-34); merging them is the next entry.
+
+---
+
 ## 2026-11-06 to 11-07 - Merged SCRUM-33/34, found and fixed a merge-broken Dashboard
 
 **Who:** Tomisin, Aditi (PR #18/#19 author)
@@ -588,6 +675,8 @@ mechanically combine the files, not that the result is syntactically or logicall
 ---
 
 ## SCRUM-39 – Transportation Disruption Risk Baseline
+
+**Who:** Aditi (2026-11-12, PR #26)
 
 ### Objective
 Develop a transparent, rule-based baseline to assess potential transportation disruption risk using historical weather observations from the five NorthMedFlow communities.
