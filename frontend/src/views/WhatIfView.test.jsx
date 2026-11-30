@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import WhatIfView from './WhatIfView'
 import { fetchCommunities, fetchWhatIf } from '../api/client'
@@ -174,5 +174,51 @@ describe('WhatIfView', () => {
 
     await user.click(screen.getAllByRole('button', { name: 'Remove' })[0])
     expect(screen.queryByText('Disruption 2')).not.toBeInTheDocument()
+  })
+
+  describe('printable report', () => {
+    async function runASimulation(user) {
+      fetchWhatIf.mockResolvedValue({
+        baseline: plan({ explanations: [explanation({ status: 'top_up', rank: 12 })] }),
+        simulated: plan({ explanations: [explanation({ status: 'urgent', rank: 1 })] }),
+        disruptions_applied: [{ scenario_type: 'restricted_route', facility_id: 'facility-1' }],
+      })
+      render(<WhatIfView />)
+      await user.selectOptions(await screen.findByLabelText('Facility'), 'facility-1')
+      await user.selectOptions(screen.getByLabelText('Scenario'), 'restricted_route')
+      await user.click(screen.getByRole('button', { name: 'Run simulation' }))
+      await screen.findByText('1 item changed because of this disruption.')
+    }
+
+    it('swaps the whole page for the simulated plan report while printing', async () => {
+      const user = userEvent.setup()
+      await runASimulation(user)
+
+      act(() => {
+        window.dispatchEvent(new Event('beforeprint'))
+      })
+
+      expect(screen.getByText('What-If Simulated Shipment Plan')).toBeInTheDocument()
+      expect(screen.getByText(/Restricted route at Iqaluit Health Centre/)).toBeInTheDocument()
+      expect(screen.getByText('Ship 20 boxes of N95 Respirators to Iqaluit Health Centre.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Run simulation' })).not.toBeInTheDocument()
+
+      act(() => {
+        window.dispatchEvent(new Event('afterprint'))
+      })
+
+      expect(await screen.findByRole('button', { name: 'Run simulation' })).toBeInTheDocument()
+    })
+
+    it('calls window.print when "Print report" is clicked', async () => {
+      const user = userEvent.setup()
+      const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
+      await runASimulation(user)
+
+      await user.click(screen.getByRole('button', { name: 'Print report' }))
+
+      expect(printSpy).toHaveBeenCalledTimes(1)
+      printSpy.mockRestore()
+    })
   })
 })

@@ -89,7 +89,7 @@ function Layout() {
 
   return (
     <div className="min-h-screen bg-paper text-ink">
-      <header className="bg-header">
+      <header className="bg-header print:hidden">
         <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 px-4 sm:px-6">
           <span className="flex items-center gap-2.5 py-3 pr-4">
             <BrandMark />

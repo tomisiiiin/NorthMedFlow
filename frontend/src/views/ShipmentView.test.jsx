@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ShipmentView from './ShipmentView'
 import { fetchShipmentPlan } from '../api/client'
@@ -308,5 +308,43 @@ describe('ShipmentView', () => {
     await user.click(screen.getByRole('button', { name: /Recalculate/ }))
 
     expect(fetchShipmentPlan).toHaveBeenCalledTimes(2)
+  })
+
+  describe('printable report', () => {
+    it('swaps the interactive view for the report while printing, and back after', async () => {
+      fetchShipmentPlan.mockResolvedValue(mockPlan())
+
+      render(<ShipmentView />)
+      await screen.findByText('Iqaluit Health Centre')
+      expect(screen.getByRole('button', { name: 'Recalculate' })).toBeInTheDocument()
+
+      act(() => {
+        window.dispatchEvent(new Event('beforeprint'))
+      })
+
+      expect(screen.queryByRole('button', { name: 'Recalculate' })).not.toBeInTheDocument()
+      expect(screen.getByText('Iqaluit Health Centre')).toBeInTheDocument()
+      expect(screen.getByText(/Ship 47 boxes of N95 Respirators/)).toBeInTheDocument()
+
+      act(() => {
+        window.dispatchEvent(new Event('afterprint'))
+      })
+
+      expect(await screen.findByRole('button', { name: 'Recalculate' })).toBeInTheDocument()
+    })
+
+    it('calls window.print when "Print report" is clicked', async () => {
+      const user = userEvent.setup()
+      const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
+      fetchShipmentPlan.mockResolvedValue(mockPlan())
+
+      render(<ShipmentView />)
+      await screen.findByText('Iqaluit Health Centre')
+
+      await user.click(screen.getByRole('button', { name: 'Print report' }))
+
+      expect(printSpy).toHaveBeenCalledTimes(1)
+      printSpy.mockRestore()
+    })
   })
 })

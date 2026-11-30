@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
 import { fetchCommunities, fetchWhatIf } from '../api/client'
 import PageHeader from '../components/PageHeader'
+import ShipmentReport from '../components/ShipmentReport'
 import { shipmentStatusMeta } from '../lib/shipmentStatus'
+import { usePrinting } from '../lib/usePrinting'
 
 const SCENARIO_TYPES = [
   {
     value: 'severe_weather',
     label: 'Severe weather',
-    description: 'Forces transport risk to high for this facility, the same delay buffer real bad weather would add.',
+    description:
+      'Forces transport risk to high for this facility, the kind of ice road failure or blocked sealift that has ' +
+      'forced real emergency airlifts in Nunavut when scheduled resupply fell through.',
     needsMagnitude: false,
   },
   {
@@ -43,6 +47,13 @@ function emptyDisruption() {
 
 function keyFor(item) {
   return `${item.facility_id}-${item.product_id}`
+}
+
+function describeScenario(disruptionsApplied, facilities) {
+  const nameById = new Map(facilities.map((f) => [f.id, f.name]))
+  return disruptionsApplied
+    .map((d) => `${scenarioMeta(d.scenario_type)?.label ?? d.scenario_type} at ${nameById.get(d.facility_id) ?? 'an unknown facility'}`)
+    .join(', ')
 }
 
 /** Items present in both the baseline and the simulated plan whose status or
@@ -187,6 +198,7 @@ function WhatIfView() {
   const [validationError, setValidationError] = useState(null)
   const [requestError, setRequestError] = useState(null)
   const [result, setResult] = useState(null)
+  const printing = usePrinting()
 
   useEffect(() => {
     fetchCommunities()
@@ -234,6 +246,17 @@ function WhatIfView() {
   }
 
   const comparison = result ? buildComparison(result.baseline, result.simulated) : []
+
+  if (printing && result) {
+    return (
+      <ShipmentReport
+        title="What-If Simulated Shipment Plan"
+        subtitle={`Scenario: ${describeScenario(result.disruptions_applied, facilities)}`}
+        explanations={result.simulated.explanations}
+        facilitySummaries={result.simulated.facility_summaries}
+      />
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -295,7 +318,16 @@ function WhatIfView() {
 
       {result && (
         <section aria-label="Simulation results" className="space-y-4 rounded-lg border border-line bg-panel p-5">
-          <h2 className="text-lg font-semibold">What changed</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">What changed</h2>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="rounded-md border border-line bg-paper px-3 py-1.5 text-sm font-medium hover:border-ink-faint"
+            >
+              Print report
+            </button>
+          </div>
 
           {comparison.length === 0 ? (
             <p className="text-sm text-ink-soft">
