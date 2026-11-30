@@ -32,6 +32,8 @@ Assumptions (documented in docs/dynamic-data.md):
 """
 
 import random
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 
@@ -55,6 +57,45 @@ OPEN_STATUSES = ("planned", "in_transit")
 
 class DayAlreadySimulated(ValueError):
     """Raised when asked to simulate a day that already has usage data."""
+
+
+class UpdateInProgress(RuntimeError):
+    """Raised when another process (script, website button or scheduled job) is already updating the data."""
+
+
+# Only one update may write at a time, whichever way it was started (terminal script, the website's Update
+# button, the scheduled GitHub Action). On Postgres this is a session-level advisory lock held on a dedicated
+# connection for the whole catch-up: it is visible to every process using the database, and it is released
+# automatically if the process dies, because it belongs to that connection. Within one process (e.g. two
+# clicks on the button reaching the same server) a thread lock does the same job, and is all the SQLite
+# test database needs.
+UPDATE_LOCK_KEY = 4_812_607_355  # arbitrary, fixed id for "NorthMedFlow daily data update"
+_process_lock = threading.Lock()
+
+
+@contextmanager
+def update_lock(db: Session):
+    if not _process_lock.acquire(blocking=False):
+        raise UpdateInProgress("A data update is already running. Try again when it has finished.")
+    connection = None
+    try:
+        engine = db.get_bind()
+        if engine.dialect.name == "postgresql":
+            connection = engine.connect()
+            acquired = connection.execute(select(func.pg_try_advisory_lock(UPDATE_LOCK_KEY))).scalar_one()
+            if not acquired:
+                raise UpdateInProgress(
+                    "A data update is already running elsewhere (the update script, the website or the "
+                    "scheduled job). Try again when it has finished."
+                )
+        yield
+    finally:
+        if connection is not None:
+            try:
+                connection.execute(select(func.pg_advisory_unlock(UPDATE_LOCK_KEY)))
+            finally:
+                connection.close()
+        _process_lock.release()
 
 
 @dataclass
@@ -294,18 +335,22 @@ def advance_until(db: Session, until: date, weather_rows: list[dict] | None = No
     """
     Simulate every missing day from the day after the latest usage date up to `until`
     (inclusive). Safe to run repeatedly - it only ever fills in days that are missing.
+    Raises UpdateInProgress if another update is already running (see update_lock).
     """
-    latest = latest_usage_date(db)
-    if latest is None:
-        raise ValueError("No usage data yet - load the base dataset first (scripts/load_usage_data.py).")
-    day = latest + timedelta(days=1)
-    if day <= until:
-        close_stale_shipments(db, before=day)
-    summaries = []
-    while day <= until:
-        summary = advance_day(db, day, weather_rows, plan)
-        summaries.append(summary)
-        if on_day:
-            on_day(summary)
-        day += timedelta(days=1)
-    return summaries
+    with update_lock(db):
+        # Read the latest day only after taking the lock, so a run that waited on another
+        # starts from where that one finished.
+        latest = latest_usage_date(db)
+        if latest is None:
+            raise ValueError("No usage data yet - load the base dataset first (scripts/load_usage_data.py).")
+        day = latest + timedelta(days=1)
+        if day <= until:
+            close_stale_shipments(db, before=day)
+        summaries = []
+        while day <= until:
+            summary = advance_day(db, day, weather_rows, plan)
+            summaries.append(summary)
+            if on_day:
+                on_day(summary)
+            day += timedelta(days=1)
+        return summaries

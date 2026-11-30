@@ -60,6 +60,17 @@ describe('DataClock', () => {
     expect(screen.getByRole('button', { name: 'Update' })).toBeEnabled()
   })
 
+  it('says plainly when another update is already running', async () => {
+    fetchLiveStatus.mockResolvedValue({ data_as_of: '2026-11-25', today: '2026-11-28', days_behind: 3 })
+    advanceLiveData.mockRejectedValue(new Error('A data update is already running elsewhere.'))
+
+    render(<DataClock reload={vi.fn()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Update' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('A data update is already running elsewhere.')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Update failed')
+  })
+
   it('renders nothing when there is no data yet', async () => {
     fetchLiveStatus.mockResolvedValue({ data_as_of: null, today: '2026-11-28', days_behind: null })
 

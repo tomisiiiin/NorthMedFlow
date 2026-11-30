@@ -340,3 +340,109 @@ class TestLiveEndpoints:
             app.dependency_overrides.pop(get_db, None)
 
         assert response.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Only one update at a time (found by Tomisin: script, button and scheduled job could overlap)
+# ---------------------------------------------------------------------------
+
+class TestUpdateLock:
+    def test_a_second_update_is_refused_while_one_is_running_and_writes_nothing(self, db_session):
+        seed(db_session)
+
+        with daily.update_lock(db_session):
+            with pytest.raises(daily.UpdateInProgress):
+                advance_until(db_session, TUESDAY, plan=False)
+
+        assert latest_usage_date(db_session) == HISTORY_END
+
+    def test_the_lock_is_released_after_a_run_even_if_it_failed(self, db_session, monkeypatch):
+        seed(db_session)
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("solver crashed")
+
+        monkeypatch.setattr(daily, "advance_day", boom)
+        with pytest.raises(RuntimeError):
+            advance_until(db_session, TUESDAY, plan=False)
+        monkeypatch.undo()
+
+        assert len(advance_until(db_session, TUESDAY, plan=False)) == 2  # not stuck locked
+
+    def test_website_gets_a_clear_409_while_another_update_runs(self, client, db_session, monkeypatch):
+        seed(db_session)
+        monkeypatch.setattr("app.routers.live.fetch_real_weather", lambda start, end: [])
+
+        with daily.update_lock(db_session):
+            response = client.post("/live/advance", json={"max_days": 2})
+
+        assert response.status_code == 409
+        assert "already running" in response.json()["detail"]
+
+    def test_script_reports_skipped_instead_of_failing(self, monkeypatch, capsys):
+        import scripts.advance_days as script
+
+        class FakeSession:
+            def close(self):
+                pass
+
+        monkeypatch.setattr(script, "SessionLocal", FakeSession)
+        monkeypatch.setattr(script, "latest_usage_date", lambda db: HISTORY_END)
+        monkeypatch.setattr(script, "fetch_real_weather", lambda start, end: [])
+
+        def busy(*args, **kwargs):
+            raise daily.UpdateInProgress("A data update is already running elsewhere.")
+
+        monkeypatch.setattr(script, "advance_until", busy)
+        monkeypatch.setattr("sys.argv", ["advance_days", "--until", TUESDAY.isoformat()])
+
+        script.main()  # must not raise: the scheduled job should end as skipped, not failed
+
+        assert "Skipped: A data update is already running" in capsys.readouterr().out
+
+
+class FakePostgres:
+    """Stands in for a Postgres engine so the advisory-lock path can be tested on the SQLite test database."""
+
+    def __init__(self, lock_free):
+        self.lock_free = lock_free
+        self.statements = []
+        self.closed = False
+        self.dialect = type("Dialect", (), {"name": "postgresql"})()
+
+    def get_bind(self):
+        return self
+
+    def connect(self):
+        return self
+
+    def execute(self, statement):
+        sql = str(statement)
+        self.statements.append(sql)
+        result = self.lock_free if "pg_try_advisory_lock" in sql else True
+        return type("Result", (), {"scalar_one": lambda _self: result})()
+
+    def close(self):
+        self.closed = True
+
+
+def test_postgres_advisory_lock_is_taken_and_released():
+    fake = FakePostgres(lock_free=True)
+
+    with daily.update_lock(fake):
+        assert any("pg_try_advisory_lock" in s for s in fake.statements)
+
+    assert any("pg_advisory_unlock" in s for s in fake.statements)
+    assert fake.closed
+
+
+def test_postgres_lock_held_by_another_process_refuses_the_update():
+    fake = FakePostgres(lock_free=False)
+
+    with pytest.raises(daily.UpdateInProgress, match="already running elsewhere"):
+        with daily.update_lock(fake):
+            pass
+
+    assert fake.closed
+    with daily.update_lock(FakePostgres(lock_free=True)):  # and this process isn't left locked
+        pass

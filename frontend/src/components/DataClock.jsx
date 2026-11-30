@@ -50,7 +50,10 @@ function DataClock({ reload = () => window.location.reload() }) {
       }
       reload()
     } catch (err) {
-      setError(`Update failed: ${err.message}`)
+      const message = err.message.includes('already running')
+        ? err.message
+        : `Update failed: ${err.message}`
+      setError(message)
       setUpdating(false)
     }
   }

@@ -10,12 +10,12 @@ advance: fills in missing days up to today - the same thing the daily scheduled 
 from datetime import date, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from live_data.daily import advance_until, latest_usage_date
+from live_data.daily import UpdateInProgress, advance_until, latest_usage_date
 from live_data.weather import fetch_real_weather
 
 router = APIRouter()
@@ -68,12 +68,15 @@ def advance(data: AdvanceRequest, db: Annotated[Session, Depends(get_db)]):
     start = latest + timedelta(days=1)
     until = min(date.today(), latest + timedelta(days=data.max_days))
     weather = fetch_real_weather(start, until) if start <= until else []
-    summaries = advance_until(db, until, weather) if start <= until else []
-    status = _status(db)
+    try:
+        summaries = advance_until(db, until, weather) if start <= until else []
+    except UpdateInProgress as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error))
+    current = _status(db)
     return {
         "days_added": len(summaries),
-        "data_as_of": status["data_as_of"],
-        "days_behind": status["days_behind"],
+        "data_as_of": current["data_as_of"],
+        "days_behind": current["days_behind"],
         "days": [
             {"day": s.day, "usage_rows": s.usage_rows, "stockouts": s.stockouts,
              "shipments_arrived": s.shipments_arrived, "shipments_planned": s.shipments_planned,
