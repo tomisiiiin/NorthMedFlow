@@ -29,11 +29,35 @@ from .models import train_xgboost_classifier
 from .transportation_features import assess_transportation_risk, build_feature_row
 
 _cached_classifier = None
+_classifier_data_date = None
+
+# Dynamic data (live_data/daily.py) adds a day of usage every day. Models are retrained once
+# the data has moved this many days past the data they were trained on - often enough to keep
+# up, without retraining on every request.
+RETRAIN_AFTER_NEW_DAYS = 7
+
+
+def _latest_usage_date(db: Session):
+    from sqlalchemy import func
+
+    from app.models import UsageRecord
+
+    return db.execute(select(func.max(UsageRecord.usage_date))).scalar_one_or_none()
+
+
+def _is_stale(trained_on, db: Session) -> bool:
+    """True when the data has moved RETRAIN_AFTER_NEW_DAYS or more past what a model was trained on."""
+    latest = _latest_usage_date(db)
+    if trained_on is None or latest is None:
+        return False
+    return (latest - trained_on).days >= RETRAIN_AFTER_NEW_DAYS
 
 
 def _get_classifier(db: Session):
-    """Trains the production stockout-risk classifier on first use, then reuses it."""
-    global _cached_classifier
+    """Trains the production stockout-risk classifier on first use, then reuses it until the data moves on."""
+    global _cached_classifier, _classifier_data_date
+    if _cached_classifier is not None and _is_stale(_classifier_data_date, db):
+        _cached_classifier = None
     if _cached_classifier is None:
         import pandas as pd
 
@@ -49,10 +73,12 @@ def _get_classifier(db: Session):
                 "Not enough usage history yet to train the stockout-risk model."
             )
         _cached_classifier = train_xgboost_classifier(train_data)
+        _classifier_data_date = _latest_usage_date(db)
     return _cached_classifier
 
 
 _cached_quantile_model = None
+_quantile_data_date = None
 
 
 def get_quantile_model(db: Session):
@@ -61,7 +87,9 @@ def get_quantile_model(db: Session):
     stock, trained on every item's usage history on first use and then reused - same caching as
     the classifier. Raises PredictionNotAvailable when there isn't enough history yet.
     """
-    global _cached_quantile_model
+    global _cached_quantile_model, _quantile_data_date
+    if _cached_quantile_model is not None and _is_stale(_quantile_data_date, db):
+        _cached_quantile_model = None
     if _cached_quantile_model is None:
         from forecasting.quantile import train_quantile_model
 
@@ -69,14 +97,17 @@ def get_quantile_model(db: Session):
         if model is None:
             raise PredictionNotAvailable("Not enough usage history yet to learn demand quantiles.")
         _cached_quantile_model = model
+        _quantile_data_date = _latest_usage_date(db)
     return _cached_quantile_model
 
 
 def reset_classifier_cache():
     """For tests, and for picking up fresh data without a full server restart. Resets every cached model."""
-    global _cached_classifier, _cached_quantile_model
+    global _cached_classifier, _cached_quantile_model, _classifier_data_date, _quantile_data_date
     _cached_classifier = None
     _cached_quantile_model = None
+    _classifier_data_date = None
+    _quantile_data_date = None
 
 
 class PredictionNotAvailable(Exception):

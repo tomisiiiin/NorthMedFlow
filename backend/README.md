@@ -122,6 +122,16 @@ python -m scripts.evaluate_policies --from-json    # rebuild the doc + chart fro
 python -m pytest app/tests/test_simulation.py -v
 ```
 
+## Dynamic Daily Data
+
+The data moves forward one day at a time: real Environment Canada weather, synthetic usage and stock, shipment
+arrivals, and the optimizer's weekly shipment. Details: [`docs/dynamic-data.md`](../docs/dynamic-data.md).
+
+```bash
+python -m scripts.advance_days --dry-run   # how many days are missing
+python -m scripts.advance_days             # catch up to today (writes to the database in .env)
+```
+
 ## Run the Development Server
 
 ```bash

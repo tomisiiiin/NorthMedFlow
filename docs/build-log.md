@@ -1091,6 +1091,32 @@ to the presentation. Aditi's dynamic data feature is unaffected (read-only addit
 for this use case and keeps the backend untouched. Aditi's dynamic data feature is unaffected.
 
 ---
+## 2026-11-29 - Dynamic daily data
+
+**Who:** Aditi
+
+**Context:** supervisor feedback - synthetic data is fine, but it must be dynamic, not static. The data was loaded
+once (usage for 2025, one stock snapshot, weather to end of 2025), so every page showed the same numbers forever.
+
+**Done:**
+- `backend/live_data/daily.py`: `advance_day` moves the system forward one day - real Environment Canada weather for
+  the five communities, shipments due that day arrive (late more often after bad weather), synthetic usage from the
+  same demand model as the 2025 data, stock goes down, and every Monday the real optimizer plans and books the next
+  shipment. Seeded by date, so it's reproducible; a day is never simulated twice. `advance_until` catches up gaps and
+  cancels leftover 2025 shipments still marked open.
+- ML models now retrain once the data has moved a week (`risk/predictor.py`), so the running server keeps up.
+- `scripts/advance_days.py` (catch-up / manual run, `--dry-run`), `GET /live/status` + `POST /live/advance`, a
+  "Data as of ... / Update" indicator in the site header, and `.github/workflows/daily-data.yml` to run it every day
+  (needs the `DATABASE_URL` repository secret).
+- Local 8-week trial on the full project setup: early stockouts while the first shipments travel, then a steady 4-5%
+  of item-days short with every facility getting a weekly optimizer-planned shipment. 56 days took ~2 min locally.
+- Tests: 23 backend (`test_live_data.py`), 5 frontend (`DataClock.test.jsx`). Backend 427 passed, frontend 90 passed.
+- Docs: `docs/dynamic-data.md`.
+
+**Not done yet:** the first catch-up against Supabase (1 Jan 2026 to today, ~30-60 min) - needs a database backup and
+Tomisin's go-ahead first, since it writes to the shared database. Then add the `DATABASE_URL` secret for the daily job.
+
+---
 
 <!-- Add new entries above this line, newest first is fine too, pick one order and stay
 consistent. Keep entries short: bullet points, not prose essays. -->

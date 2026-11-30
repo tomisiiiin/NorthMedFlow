@@ -121,3 +121,13 @@ export function fetchTransportRisk(facilityId) {
 export function fetchWhatIf(disruptions, overrides = {}) {
   return postJson('/optimize/what-if', { disruptions, ...overrides })
 }
+
+// Dynamic daily data (backend/live_data): how current the data is, and filling in
+// missing days up to today (at most 14 per request - the caller loops).
+export function fetchLiveStatus() {
+  return getJson('/live/status')
+}
+
+export function advanceLiveData(maxDays = 14) {
+  return postJson('/live/advance', { max_days: maxDays })
+}

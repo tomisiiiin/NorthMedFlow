@@ -21,6 +21,7 @@ from app.routers import (
     communities,
     supplies,
     inventory,
+    live,
     ml,
     optimization,
     transport_conditions,
@@ -98,6 +99,13 @@ app.include_router(
     optimization.router,
     prefix="/optimize",
     tags=["Optimization"],
+    dependencies=admin_only,
+)
+
+app.include_router(
+    live.router,
+    prefix="/live",
+    tags=["Live data"],
     dependencies=admin_only,
 )
 
